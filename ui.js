@@ -1,0 +1,42 @@
+import { priorities, software, statuses } from './data/demo-data.js';
+
+export const dateTimeFormat = new Intl.DateTimeFormat('ru-RU', {
+  day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  timeZone: 'Asia/Krasnoyarsk',
+});
+
+export function cloneTemplate(id) {
+  return document.getElementById(id).content.cloneNode(true);
+}
+
+export function fillSelect(select, options, selected = '') {
+  select.append(...Object.entries(options).map(([value, label]) => new Option(label, value)));
+  select.value = selected;
+}
+
+export function projectSubtitle(projectId) {
+  return `${software[projectId]} · Веб-приложение`;
+}
+
+export function ticketHref(number) {
+  return `#ticket/${encodeURIComponent(number)}`;
+}
+
+function setBadge(badge, kind, value, labels) {
+  badge.textContent = labels[value] ?? value;
+  if (Object.hasOwn(labels, value)) {
+    badge.classList.add(`badge--${kind}-${value.toLowerCase()}`);
+  }
+}
+
+export function fillTicketBadges(view, ticket) {
+  setBadge(view.querySelector('[data-status]'), 'status', ticket.status, statuses);
+  setBadge(view.querySelector('[data-priority]'), 'priority', ticket.priority, priorities);
+}
+
+export function setFieldError(field, message) {
+  const error = field.form.querySelector(`#${field.getAttribute('aria-describedby')}`);
+  error.textContent = message;
+  error.hidden = !message;
+  field.setAttribute('aria-invalid', String(Boolean(message)));
+}

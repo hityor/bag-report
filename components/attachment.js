@@ -1,0 +1,71 @@
+import { cloneTemplate, setFieldError } from '../ui.js';
+
+const permittedExtensions = /\.(png|jpe?g|gif|webp|bmp|avif|log|txt)$/i;
+const maxSize = 1024 * 1024;
+const sizeFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
+function attachmentLabel(attachment) {
+  return `${attachment.name} · ${sizeFormat.format(attachment.size / 1024)} КБ`;
+}
+
+function validationMessage(file) {
+  if (!file) return '';
+  if (!permittedExtensions.test(file.name)) return 'Допустимы изображения и текстовые логи.';
+  if (file.size > maxSize) return 'Выберите файл до 1 МБ.';
+  return '';
+}
+
+export function mountAttachmentPicker(container, { inlinePreview = false } = {}) {
+  const view = cloneTemplate('attachment-picker-template');
+  const input = view.querySelector('input');
+  const trigger = view.querySelector('.attachment-trigger');
+  const triggerLabel = trigger.querySelector('[data-attachment-label]');
+  const defaultLabel = triggerLabel.textContent;
+  const preview = view.querySelector('.attachment-preview');
+  const previewLabel = preview.querySelector('[data-attachment-label]');
+
+  trigger.querySelector('.icon').hidden = !inlinePreview;
+  container.append(view);
+
+  function update() {
+    const file = input.files[0];
+    const message = validationMessage(file);
+    setFieldError(input, message);
+    if (inlinePreview) {
+      triggerLabel.textContent = file ? attachmentLabel(file) : defaultLabel;
+    } else {
+      preview.hidden = !file;
+      previewLabel.textContent = file ? attachmentLabel(file) : '';
+    }
+    return !message;
+  }
+
+  input.addEventListener('change', update);
+  return { input, update };
+}
+
+export function readAttachment(file) {
+  if (!file) return Promise.resolve(null);
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener('load', () => resolve({
+      name: file.name,
+      size: file.size,
+      dataUrl: reader.result,
+    }));
+    reader.addEventListener('error', () => reject(reader.error));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function renderAttachment(attachment) {
+  const link = cloneTemplate('attachment-template').firstElementChild;
+  link.querySelector('[data-attachment-label]').textContent = attachmentLabel(attachment);
+  if (attachment.dataUrl?.startsWith('data:')) {
+    link.classList.add('attachment-link');
+    link.href = attachment.dataUrl;
+    link.download = attachment.name;
+  }
+  return link;
+}

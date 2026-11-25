@@ -1,20 +1,18 @@
-'use strict';
-
-const software = {
+export const software = {
   campus: 'Campus Shop',
   portal: 'Личный кабинет',
   catalog: 'Каталог',
   helpdesk: 'Поддержка',
 };
 
-const priorities = {
+export const priorities = {
   CRITICAL: 'Критический',
   HIGH: 'Высокий',
   MEDIUM: 'Средний',
   LOW: 'Низкий',
 };
 
-const statuses = {
+export const statuses = {
   NEW: 'Новый',
   TEAM_ASSIGNED: 'Назначен команде',
   IN_PROGRESS: 'В работе',
@@ -25,10 +23,10 @@ const statuses = {
   CLOSED: 'Закрыт',
 };
 
-const teams = { frontend: 'Frontend', backend: 'Backend' };
-const reporter = 'Мария Орлова';
+export const teams = { frontend: 'Frontend', backend: 'Backend' };
+export const reporter = 'Мария Орлова';
 
-const demoTickets = [
+export const demoTickets = [
   {
     number: 'BUG-024',
     title: 'Не работает подтверждение заказа',
@@ -119,45 +117,3 @@ const demoTickets = [
   },
 ];
 
-const ticketStorageKey = 'opp-bug-tracker:tickets:v1';
-
-function readCreatedTickets() {
-  const tickets = readDemoStorage(ticketStorageKey, []);
-  return Array.isArray(tickets) ? tickets : [];
-}
-
-function listTickets() {
-  return [...readCreatedTickets(), ...demoTickets];
-}
-
-function createTicket(details) {
-  const created = readCreatedTickets();
-  const numbers = [...created, ...demoTickets].map(ticket => Number(ticket.number.slice('BUG-'.length)));
-  const next = String(Math.max(...numbers) + 1).padStart(3, '0');
-  const ticket = { ...details, number: `BUG-${next}`, status: 'NEW', createdAt: new Date().toISOString() };
-  localStorage.setItem(ticketStorageKey, JSON.stringify([ticket, ...created]));
-  return ticket;
-}
-
-const commentStorageKey = 'opp-bug-tracker:comments:v1';
-
-function readDemoStorage(key, fallback) {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function commentKey(number) {
-  return `${commentStorageKey}:${number}`;
-}
-
-function listComments(number) {
-  const comments = readDemoStorage(commentKey(number), []);
-  return Array.isArray(comments) ? comments : [];
-}
-
-function addComment(number, comment) {
-  localStorage.setItem(commentKey(number), JSON.stringify([...listComments(number), comment]));
-}

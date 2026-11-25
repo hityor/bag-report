@@ -6,8 +6,7 @@
   <meta name="theme-color" content="#152238">
   <title>Тикеты · Баг-трекер</title>
   <link rel="stylesheet" href="./styles.css">
-  <script src="./tickets.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -30,5 +29,207 @@
     </header>
     <main id="app"></main>
   </div>
+
+  <template id="ticket-list-template">
+    <div class="page-heading"><h1>Тикеты</h1><p></p></div>
+    <div class="list-toolbar">
+      <span class="summary-pill" data-total-tickets></span>
+      <span class="summary-pill" data-unassigned-tickets></span>
+      <span class="summary-pill" data-ready-tickets></span>
+      <a class="button button--primary create-button" href="#new">Создать баг-репорт</a>
+    </div>
+    <section class="panel ticket-list" aria-labelledby="list-heading">
+      <h2 id="list-heading">Все тикеты</h2>
+      <form class="filters" aria-label="Фильтры тикетов">
+        <label>Номер или название
+          <input name="query" type="search" placeholder="Поиск по тикетам">
+        </label>
+        <label>Статус
+          <select name="status"><option value="">Все статусы</option></select>
+        </label>
+        <label>Приоритет
+          <select name="priority"><option value="">Все приоритеты</option></select>
+        </label>
+        <label>Команда
+          <select name="teamId"><option value="">Все команды</option></select>
+        </label>
+      </form>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Список тикетов">
+        <table>
+          <colgroup><col class="ticket-column"><col span="3" class="data-column"><col class="deadline-column"></colgroup>
+          <thead>
+            <tr><th scope="col">Тикет</th><th scope="col">Статус</th><th scope="col">Приоритет</th><th scope="col">Команда</th><th scope="col">Дедлайн</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="empty" hidden>
+        <div id="no-tickets">
+          <strong>В этом ПО пока нет тикетов</strong>
+          <p>Зарегистрируйте первую ошибку в выбранном ПО.</p>
+          <a class="button button--primary" href="#new">Создать баг-репорт</a>
+        </div>
+        <div id="no-results">
+          <strong>Ничего не найдено</strong>
+          <p>Измените запрос или сбросьте фильтры.</p>
+          <button class="button button--primary" id="reset-filters" type="button">Сбросить фильтры</button>
+        </div>
+      </div>
+      <footer class="list-footer">
+        <span id="result-count" role="status"></span>
+        <div class="pagination">
+          <button class="button button--secondary" id="previous-page" type="button">Назад</button>
+          <button class="button button--secondary" id="next-page" type="button">Далее</button>
+        </div>
+      </footer>
+    </section>
+  </template>
+
+  <template id="ticket-row-template">
+    <tr>
+      <td class="ticket-title"><a></a></td>
+      <td><span class="badge" data-status></span></td>
+      <td><span class="badge" data-priority></span></td>
+      <td data-team></td>
+      <td data-deadline></td>
+    </tr>
+  </template>
+
+  <template id="new-ticket-template">
+    <div class="page-heading"><h1>Создание баг-репорта</h1><p></p></div>
+    <form class="panel ticket-form" novalidate>
+      <h2>Описание ошибки</h2>
+      <label>Проект / ПО *
+        <select name="softwareId" required aria-describedby="softwareId-error"></select>
+        <span class="field-error" id="softwareId-error" hidden></span>
+      </label>
+      <label>Название бага *
+        <input name="title" required maxlength="120" placeholder="Не работает подтверждение заказа" aria-describedby="title-error">
+        <span class="field-error" id="title-error" hidden></span>
+      </label>
+      <label>Описание *
+        <textarea name="description" required placeholder="При нажатии «Подтвердить заказ» ничего не происходит." aria-describedby="description-error"></textarea>
+        <span class="field-error" id="description-error" hidden></span>
+      </label>
+      <label>Шаги воспроизведения *
+        <textarea name="steps" required placeholder="1. Добавить товар в корзину.&#10;2. Заполнить обязательные поля.&#10;3. Нажать «Подтвердить заказ»." aria-describedby="steps-error"></textarea>
+        <span class="field-error" id="steps-error" hidden></span>
+      </label>
+      <div class="form-columns">
+        <label>Ожидаемый результат *
+          <textarea name="expectedResult" required placeholder="Заказ создан, показан его номер." aria-describedby="expectedResult-error"></textarea>
+          <span class="field-error" id="expectedResult-error" hidden></span>
+        </label>
+        <label>Фактический результат *
+          <textarea name="actualResult" required placeholder="Страница не меняется, заказа нет." aria-describedby="actualResult-error"></textarea>
+          <span class="field-error" id="actualResult-error" hidden></span>
+        </label>
+      </div>
+      <div class="form-columns form-columns--materials">
+        <label>Приоритет *
+          <select name="priority" required aria-describedby="priority-error">
+            <option value="">Выберите приоритет</option>
+          </select>
+          <span class="field-error" id="priority-error" hidden></span>
+        </label>
+        <div class="materials">
+          <p>Материалы</p>
+        </div>
+      </div>
+      <p class="field-error form-error" role="alert" hidden></p>
+      <div class="form-actions">
+        <a class="button button--secondary" href="#">Отмена</a>
+        <button class="button button--primary" type="submit">Создать тикет</button>
+      </div>
+    </form>
+  </template>
+
+  <template id="ticket-detail-template">
+    <div class="page-heading"><h1></h1><p></p></div>
+    <div class="ticket-badges">
+      <span class="badge" data-status></span>
+      <span class="badge" data-priority></span>
+    </div>
+    <p class="success" role="status" hidden><span aria-hidden="true">✓</span> <span data-registration></span></p>
+    <div class="detail-grid">
+      <div class="detail-main">
+        <article class="panel detail">
+          <h2>Описание ошибки</h2>
+          <p class="multiline" data-description></p>
+          <h3>Шаги воспроизведения</h3>
+          <ol></ol>
+          <div class="result-grid">
+            <section>
+              <h3>Ожидаемый результат</h3>
+              <p class="multiline" data-expected-result></p>
+            </section>
+            <section>
+              <h3>Фактический результат</h3>
+              <p class="multiline" data-actual-result></p>
+            </section>
+          </div>
+        </article>
+        <section class="panel detail" id="discussion" aria-label="Обсуждение">
+          <h2>Обсуждение</h2>
+          <div class="discussion-nav" aria-label="Раздел обсуждения">
+            <button type="button" data-panel="comments" aria-pressed="true">Комментарии</button>
+            <button type="button" data-panel="history" aria-pressed="false">История изменений</button>
+          </div>
+          <div data-discussion-comments>
+            <div class="comments"></div>
+            <form class="comment-form">
+              <label>Новый комментарий
+                <textarea name="comment" required rows="3" placeholder="Напишите комментарий или запрос на уточнение..."></textarea>
+              </label>
+              <p class="field-error form-error" role="alert" hidden></p>
+              <div class="form-actions">
+                <div class="comment-attachment"></div>
+                <button class="button button--primary" type="submit">Отправить комментарий</button>
+              </div>
+            </form>
+          </div>
+          <div data-discussion-history hidden>
+            <p class="comment-meta"></p>
+            <p data-history-entry></p>
+          </div>
+        </section>
+      </div>
+      <aside class="panel detail review">
+        <h2>Проверка исправления</h2>
+        <div>Результат</div>
+        <p data-review-result></p>
+      </aside>
+    </div>
+  </template>
+
+  <template id="ticket-not-found-template">
+    <div class="page-heading"><h1>Тикет не найден</h1><p></p></div>
+    <a class="button button--secondary" href="#">К списку тикетов</a>
+  </template>
+
+  <template id="comment-template">
+    <div class="comment">
+      <p class="comment-meta"></p>
+      <p class="multiline"></p>
+    </div>
+  </template>
+
+  <template id="attachment-picker-template">
+    <label class="attachment-picker">
+      <input type="file" name="attachment" aria-label="Прикрепить файл" accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.avif,.log,.txt" aria-describedby="attachment-error">
+      <span class="attachment-trigger">
+        <span class="icon icon-attachment" aria-hidden="true"></span>
+        <span data-attachment-label>Прикрепить файл</span>
+      </span>
+    </label>
+    <div class="attachment attachment-preview" hidden>
+      <span class="icon icon-attachment" aria-hidden="true"></span><span data-attachment-label></span>
+    </div>
+    <span class="field-error" id="attachment-error" hidden></span>
+  </template>
+
+  <template id="attachment-template">
+    <a class="attachment"><span class="icon icon-attachment" aria-hidden="true"></span><span data-attachment-label></span></a>
+  </template>
 </body>
 </html>
