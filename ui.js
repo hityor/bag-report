@@ -24,9 +24,7 @@ export function ticketHref(number) {
 
 function setBadge(badge, kind, value, labels) {
   badge.textContent = labels[value] ?? value;
-  if (Object.hasOwn(labels, value)) {
-    badge.classList.add(`badge--${kind}-${value.toLowerCase()}`);
-  }
+  badge.className = Object.hasOwn(labels, value) ? `badge badge--${kind}-${value.toLowerCase()}` : 'badge';
 }
 
 export function fillTicketBadges(view, ticket) {

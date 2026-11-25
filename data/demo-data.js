@@ -26,6 +26,12 @@ export const statuses = {
 export const teams = { frontend: 'Frontend', backend: 'Backend' };
 export const reporter = 'Мария Орлова';
 
+const projectTeamIds = { campus: ['frontend', 'backend'] };
+
+export function getProjectTeams(softwareId) {
+  return Object.fromEntries((projectTeamIds[softwareId] ?? []).map(id => [id, teams[id]]));
+}
+
 export const demoTickets = [
   {
     number: 'BUG-024',

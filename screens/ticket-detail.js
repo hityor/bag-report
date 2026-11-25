@@ -1,15 +1,18 @@
 import { renderAttachment } from '../components/attachment.js';
 import { mountDiscussion } from '../components/discussion.js';
+import { renderTicketHistory } from '../components/ticket-history.js';
+import { mountTicketPlan } from '../components/ticket-plan.js';
 import { reporter, software, statuses } from '../data/demo-data.js';
 import { cloneTemplate, dateTimeFormat, fillTicketBadges, projectSubtitle } from '../ui.js';
 
 const reviewMessages = {
   NEW: 'Баг зарегистрирован. Ожидает назначения команды.',
+  TEAM_ASSIGNED: 'Команда назначена. Тикет ожидает начала работы.',
   READY_FOR_REVIEW: 'Исправление готово к проверке.',
   CLOSED: 'Проверка исправления пройдена.',
 };
 
-export function mountTicketDetail(root, ticket, showRegistration) {
+export function mountTicketDetail(root, ticket, { user, showRegistration }) {
   const view = cloneTemplate('ticket-detail-template');
   const article = view.querySelector('article');
   const timestamp = dateTimeFormat.format(new Date(ticket.createdAt)).replace(/ г\. в /, ', ');
@@ -18,7 +21,6 @@ export function mountTicketDetail(root, ticket, showRegistration) {
   view.querySelector('h1').textContent = ticket.title;
   view.querySelector('.page-heading p').textContent =
     `${ticket.number} · ${software[ticket.softwareId]} · Создала ${reporter} · ${timestamp}`;
-  fillTicketBadges(view, ticket);
 
   if (showRegistration) {
     view.querySelector('[data-registration]').textContent = `Баг-репорт ${ticket.number} создан.`;
@@ -36,8 +38,24 @@ export function mountTicketDetail(root, ticket, showRegistration) {
   article.querySelector('ol').append(...steps);
   if (ticket.attachment) article.append(renderAttachment(ticket.attachment));
 
-  view.querySelector('[data-review-result]').textContent = reviewMessages[ticket.status] ?? statuses[ticket.status];
-  mountDiscussion(view.querySelector('#discussion'), ticket);
+  const badges = view.querySelector('.ticket-badges');
+  const review = view.querySelector('.review');
+  const historyPanel = view.querySelector('[data-discussion-history]');
+  const plan = view.querySelector('.ticket-plan');
+
+  function updateTicketSummary(updated) {
+    fillTicketBadges(badges, updated);
+    review.querySelector('[data-review-result]').textContent = reviewMessages[updated.status] ?? statuses[updated.status];
+    renderTicketHistory(historyPanel, updated);
+  }
+
+  updateTicketSummary(ticket);
+  mountDiscussion(view.querySelector('#discussion'), ticket, user);
+  if (user.role === 'manager') {
+    review.hidden = true;
+    plan.hidden = false;
+    mountTicketPlan(plan, ticket, user, updateTicketSummary);
+  }
   root.replaceChildren(view);
 }
 

@@ -17,7 +17,7 @@
       <button class="nav-item" id="projects-button" type="button"><span class="icon icon-projects" aria-hidden="true"></span>Проекты / ПО</button>
       <button class="nav-item" type="button" disabled><span class="icon icon-bell" aria-hidden="true"></span>Уведомления</button>
     </nav>
-    <div class="account">Мария Орлова<small>Тестировщик</small></div>
+    <div class="account"><span data-account-name></span><small data-account-role></small></div>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -36,7 +36,7 @@
       <span class="summary-pill" data-total-tickets></span>
       <span class="summary-pill" data-unassigned-tickets></span>
       <span class="summary-pill" data-ready-tickets></span>
-      <a class="button button--primary create-button" href="#new">Создать баг-репорт</a>
+      <a class="button button--primary create-button" data-tester-action href="#new">Создать баг-репорт</a>
     </div>
     <section class="panel ticket-list" aria-labelledby="list-heading">
       <h2 id="list-heading">Все тикеты</h2>
@@ -66,8 +66,8 @@
       <div class="empty" hidden>
         <div id="no-tickets">
           <strong>В этом ПО пока нет тикетов</strong>
-          <p>Зарегистрируйте первую ошибку в выбранном ПО.</p>
-          <a class="button button--primary" href="#new">Создать баг-репорт</a>
+          <p data-tester-action>Зарегистрируйте первую ошибку в выбранном ПО.</p>
+          <a class="button button--primary" data-tester-action href="#new">Создать баг-репорт</a>
         </div>
         <div id="no-results">
           <strong>Ничего не найдено</strong>
@@ -191,6 +191,7 @@
           <div data-discussion-history hidden>
             <p class="comment-meta"></p>
             <p data-history-entry></p>
+            <div data-history-events></div>
           </div>
         </section>
       </div>
@@ -198,6 +199,66 @@
         <h2>Проверка исправления</h2>
         <div>Результат</div>
         <p data-review-result></p>
+      </aside>
+      <aside class="panel detail ticket-plan" aria-labelledby="ticket-plan-title" hidden>
+        <h2 id="ticket-plan-title">План исправления</h2>
+        <dl>
+          <div class="plan-item">
+            <dt>Ответственная команда</dt>
+            <dd>
+              <p data-plan-team></p>
+              <button class="button button--primary" type="button" data-edit-team>Назначить команду</button>
+              <p class="plan-caption" data-no-teams hidden>К проекту пока не добавлены команды.</p>
+            </dd>
+          </div>
+          <div class="plan-item">
+            <dt>Дедлайн</dt>
+            <dd>
+              <p data-plan-deadline></p>
+              <button class="button button--secondary" type="button" data-edit-deadline>Установить дедлайн</button>
+            </dd>
+          </div>
+        </dl>
+        <p class="plan-status" role="status" data-plan-status></p>
+
+        <dialog class="ticket-dialog" aria-labelledby="assign-team-title" data-team-dialog>
+          <h2 id="assign-team-title"></h2>
+          <p class="plan-caption" data-dialog-ticket></p>
+          <form novalidate>
+            <label>Команда проекта *
+              <select name="teamId" required aria-describedby="assign-team-error">
+                <option value="">Выберите команду</option>
+              </select>
+              <span class="field-error" id="assign-team-error" hidden></span>
+            </label>
+            <p class="plan-warning" data-team-change hidden>Смена команды сбросит исполнителей и текущую передачу на проверку.</p>
+            <p class="field-error" role="alert" data-save-error hidden></p>
+            <div class="form-actions">
+              <button class="button button--secondary" type="button" data-dialog-cancel>Отмена</button>
+              <button class="button button--primary" type="submit">Сохранить команду</button>
+            </div>
+          </form>
+        </dialog>
+
+        <dialog class="ticket-dialog" aria-labelledby="deadline-title" data-deadline-dialog>
+          <h2 id="deadline-title">Установить дедлайн</h2>
+          <p class="plan-caption" data-dialog-ticket></p>
+          <dl class="plan-item">
+            <dt>Текущий дедлайн</dt>
+            <dd data-current-deadline></dd>
+          </dl>
+          <form novalidate>
+            <label>Новая дата *
+              <input type="date" name="deadline" required aria-describedby="deadline-error">
+              <span class="field-error" id="deadline-error" hidden></span>
+            </label>
+            <p class="field-error" role="alert" data-save-error hidden></p>
+            <div class="form-actions">
+              <button class="button button--secondary" type="button" data-dialog-cancel>Отмена</button>
+              <button class="button button--primary" type="submit">Сохранить дедлайн</button>
+            </div>
+          </form>
+        </dialog>
       </aside>
     </div>
   </template>
@@ -211,6 +272,14 @@
     <div class="comment">
       <p class="comment-meta"></p>
       <p class="multiline"></p>
+    </div>
+  </template>
+
+  <template id="history-event-template">
+    <div class="history-event">
+      <p class="comment-meta"></p>
+      <p data-event-title></p>
+      <p class="plan-caption" data-event-description></p>
     </div>
   </template>
 

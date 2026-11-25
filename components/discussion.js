@@ -1,6 +1,6 @@
 import { reporter } from '../data/demo-data.js';
 import { addComment, listComments } from '../data/ticket-store.js';
-import { cloneTemplate, dateTimeFormat } from '../ui.js';
+import { cloneTemplate } from '../ui.js';
 import { mountAttachmentPicker, readAttachment, renderAttachment } from './attachment.js';
 
 const timeFormat = new Intl.DateTimeFormat('ru-RU', {
@@ -10,13 +10,15 @@ const timeFormat = new Intl.DateTimeFormat('ru-RU', {
 function renderComment(comment) {
   const item = cloneTemplate('comment-template').firstElementChild;
   const time = timeFormat.format(new Date(comment.createdAt));
-  item.querySelector('.comment-meta').textContent = `${reporter} · тестировщик · ${time}`;
+  const name = comment.authorName ?? reporter;
+  const role = comment.authorRole ?? 'тестировщик';
+  item.querySelector('.comment-meta').textContent = `${name} · ${role} · ${time}`;
   item.querySelector('.multiline').textContent = comment.text;
   if (comment.attachment) item.append(renderAttachment(comment.attachment));
   return item;
 }
 
-export function mountDiscussion(panel, ticket) {
+export function mountDiscussion(panel, ticket, user) {
   const commentsPanel = panel.querySelector('[data-discussion-comments]');
   const historyPanel = panel.querySelector('[data-discussion-history]');
   const tabs = panel.querySelectorAll('[data-panel]');
@@ -32,8 +34,6 @@ export function mountDiscussion(panel, ticket) {
     comments.replaceChildren(...items.map(renderComment));
   }
 
-  historyPanel.querySelector('.comment-meta').textContent = dateTimeFormat.format(new Date(ticket.createdAt));
-  historyPanel.querySelector('[data-history-entry]').textContent = `Создан баг-репорт · ${reporter}`;
   for (const tab of tabs) {
     tab.addEventListener('click', () => {
       const showComments = tab.dataset.panel === 'comments';
@@ -63,7 +63,13 @@ export function mountDiscussion(panel, ticket) {
     button.disabled = true;
     try {
       const attachment = await readAttachment(attachmentPicker.input.files[0]);
-      addComment(ticket.number, { text, attachment, createdAt: new Date().toISOString() });
+      addComment(ticket.number, {
+        text,
+        attachment,
+        authorName: user.name,
+        authorRole: user.roleLabel.toLocaleLowerCase('ru'),
+        createdAt: new Date().toISOString(),
+      });
     } catch {
       formError.textContent = 'Не удалось сохранить комментарий. Проверьте размер файла и место в браузере.';
       formError.hidden = false;
