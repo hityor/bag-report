@@ -1,0 +1,12 @@
+# Visual Studio user files
+.vs/
+*.user
+*.suo
+*.rsuser
+*.userosscache
+*.sln.docstates
+
+# .NET build and test output
+[Bb]in/
+[Oo]bj/
+TestResults/

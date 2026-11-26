@@ -1,0 +1,6 @@
+@bar_report_backend_HostAddress = http://localhost:5039
+
+GET {{bar_report_backend_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
