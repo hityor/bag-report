@@ -15,7 +15,7 @@ function validationMessage(file) {
   return '';
 }
 
-export function mountAttachmentPicker(container, { inlinePreview = false } = {}) {
+export function mountAttachmentPicker(container, { inlinePreview = false, errorId = 'attachment-error' } = {}) {
   const view = cloneTemplate('attachment-picker-template');
   const input = view.querySelector('input');
   const trigger = view.querySelector('.attachment-trigger');
@@ -24,6 +24,8 @@ export function mountAttachmentPicker(container, { inlinePreview = false } = {})
   const preview = view.querySelector('.attachment-preview');
   const previewLabel = preview.querySelector('[data-attachment-label]');
 
+  view.querySelector('.field-error').id = errorId;
+  input.setAttribute('aria-describedby', errorId);
   trigger.querySelector('.icon').hidden = !inlinePreview;
   container.append(view);
 

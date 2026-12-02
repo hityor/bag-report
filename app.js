@@ -1,5 +1,5 @@
 import { software } from './data/demo-data.js';
-import { getCurrentUser } from './data/session.js';
+import { getCurrentUser, getDemoRole, getDemoRoleOptions } from './data/session.js';
 import { getTicket } from './data/ticket-store.js';
 import { mountNewTicket } from './screens/new-ticket.js';
 import { mountTicketDetail, mountTicketNotFound } from './screens/ticket-detail.js';
@@ -11,8 +11,7 @@ const projectSelect = document.querySelector('#current-project');
 const globalSearch = document.querySelector('#global-search');
 const searchInput = globalSearch.querySelector('input');
 const ticketList = createTicketList(query => { searchInput.value = query; });
-const currentUser = getCurrentUser();
-const canCreateTicket = currentUser.role === 'tester';
+const demoRoleSelect = document.querySelector('#demo-role');
 
 let projectId = 'campus';
 let registeredTicketNumber;
@@ -35,6 +34,11 @@ function onTicketCreated(ticket) {
 
 function renderRoute() {
   ticketList.unmount();
+  const currentUser = getCurrentUser();
+  const canCreateTicket = currentUser.role === 'tester';
+  document.querySelector('[data-account-name]').textContent = currentUser.name;
+  document.querySelector('[data-account-role]').textContent = currentUser.roleLabel;
+  demoRoleSelect.value = getDemoRole() ?? '';
   const path = location.hash.slice(1);
 
   if (path === 'new') {
@@ -70,8 +74,22 @@ function goToList() {
 }
 
 fillSelect(projectSelect, software, projectId);
-document.querySelector('[data-account-name]').textContent = currentUser.name;
-document.querySelector('[data-account-role]').textContent = currentUser.roleLabel;
+const demoRole = getDemoRole();
+if (demoRole) {
+  fillSelect(demoRoleSelect, getDemoRoleOptions(), demoRole);
+  demoRoleSelect.closest('label').hidden = false;
+  demoRoleSelect.addEventListener('change', () => {
+    const url = new URL(location.href);
+    if (demoRoleSelect.value === 'tester') url.searchParams.delete('role');
+    else url.searchParams.set('role', demoRoleSelect.value);
+    history.replaceState(null, '', url);
+    registeredTicketNumber = undefined;
+    renderRoute();
+  });
+  window.addEventListener('popstate', () => {
+    if (demoRoleSelect.value !== getDemoRole()) renderRoute();
+  });
+}
 projectSelect.addEventListener('change', () => {
   projectId = projectSelect.value;
   ticketList.reset();

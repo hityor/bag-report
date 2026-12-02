@@ -18,6 +18,9 @@
       <button class="nav-item" type="button" disabled><span class="icon icon-bell" aria-hidden="true"></span>Уведомления</button>
     </nav>
     <div class="account"><span data-account-name></span><small data-account-role></small></div>
+    <label class="demo-role" hidden>Демороль
+      <select id="demo-role"></select>
+    </label>
   </aside>
   <div class="workspace">
     <header class="topbar">
@@ -195,10 +198,76 @@
           </div>
         </section>
       </div>
-      <aside class="panel detail review">
-        <h2>Проверка исправления</h2>
-        <div>Результат</div>
-        <p data-review-result></p>
+      <aside class="panel detail ticket-workflow" aria-labelledby="ticket-workflow-title">
+        <h2 id="ticket-workflow-title" tabindex="-1">Проверка исправления</h2>
+        <dl class="workflow-details" data-team-details hidden>
+          <div class="plan-item"><dt>Команда</dt><dd data-workflow-team></dd></div>
+          <div class="plan-item"><dt>Исполнители</dt><dd data-workflow-developers></dd></div>
+          <div class="plan-item"><dt>Дедлайн</dt><dd data-workflow-deadline></dd></div>
+        </dl>
+        <dl class="workflow-details" data-handoff-details hidden>
+          <div class="plan-item"><dt>Версия для проверки</dt><dd data-review-version></dd></div>
+          <div class="plan-item"><dt>Описание исправления</dt><dd class="multiline" data-review-summary></dd></div>
+          <div class="plan-item" data-review-links-item>
+            <dt>Коммиты и MR</dt><dd class="workflow-links" data-review-links></dd>
+          </div>
+        </dl>
+        <dl class="workflow-details" data-result-details>
+          <div class="plan-item">
+            <dt>Результат</dt>
+            <dd><p data-review-result></p><div class="multiline" data-review-note></div></dd>
+          </div>
+        </dl>
+        <p class="plan-caption" data-review-instructions hidden>Повторите шаги воспроизведения в указанной версии ПО.</p>
+        <div class="workflow-actions">
+          <button class="button button--secondary" type="button" data-workflow-action="assign" hidden>Назначить разработчика</button>
+          <button class="button button--primary" type="button" data-workflow-action="handoff" hidden>Передать на проверку</button>
+          <button class="button button--primary" type="button" data-workflow-action="close" hidden>Закрыть баг</button>
+          <button class="button button--secondary" type="button" data-workflow-action="rework" hidden>Вернуть на доработку</button>
+        </div>
+        <p class="plan-status" role="status" data-workflow-status></p>
+
+        <dialog class="ticket-dialog" aria-labelledby="workflow-dialog-title" data-workflow-dialog>
+          <h2 id="workflow-dialog-title"></h2>
+          <p class="plan-caption" data-dialog-ticket></p>
+          <form novalidate>
+            <fieldset class="workflow-fields" data-workflow-fields="assign" hidden disabled>
+              <label>Разработчик команды *
+                <select name="developerId" required aria-describedby="workflow-developer-error">
+                  <option value="">Выберите разработчика</option>
+                </select>
+                <span class="field-error" id="workflow-developer-error" hidden></span>
+              </label>
+            </fieldset>
+            <fieldset class="workflow-fields" data-workflow-fields="handoff" hidden disabled>
+              <label>Версия ПО *
+                <input name="version" required maxlength="80" placeholder="Например, 1.4.2" aria-describedby="workflow-version-error">
+                <span class="field-error" id="workflow-version-error" hidden></span>
+              </label>
+              <label>Ссылки на коммиты или MR *
+                <textarea name="links" required maxlength="2500" placeholder="По одной ссылке на строку" aria-describedby="workflow-links-error"></textarea>
+                <span class="field-error" id="workflow-links-error" hidden></span>
+              </label>
+              <label>Описание исправления *
+                <textarea name="summary" required maxlength="2000" aria-describedby="workflow-summary-error"></textarea>
+                <span class="field-error" id="workflow-summary-error" hidden></span>
+              </label>
+            </fieldset>
+            <fieldset class="workflow-fields" data-workflow-fields="review" hidden disabled>
+              <p class="plan-caption" data-review-context></p>
+              <label><span data-note-label></span>
+                <textarea name="note" maxlength="2000" aria-describedby="workflow-note-error"></textarea>
+                <span class="field-error" id="workflow-note-error" hidden></span>
+              </label>
+              <div data-review-attachment></div>
+            </fieldset>
+            <p class="field-error" role="alert" data-save-error hidden></p>
+            <div class="form-actions">
+              <button class="button button--secondary" type="button" data-dialog-cancel>Отмена</button>
+              <button class="button button--primary" type="submit"></button>
+            </div>
+          </form>
+        </dialog>
       </aside>
       <aside class="panel detail ticket-plan" aria-labelledby="ticket-plan-title" hidden>
         <h2 id="ticket-plan-title">План исправления</h2>
@@ -279,7 +348,7 @@
     <div class="history-event">
       <p class="comment-meta"></p>
       <p data-event-title></p>
-      <p class="plan-caption" data-event-description></p>
+      <p class="plan-caption multiline" data-event-description></p>
     </div>
   </template>
 

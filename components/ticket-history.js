@@ -1,6 +1,7 @@
-import { reporter, teams } from '../data/demo-data.js';
+import { developers, reporter, teams } from '../data/demo-data.js';
 import { formatDeadline } from '../dates.js';
 import { cloneTemplate, dateTimeFormat } from '../ui.js';
+import { renderAttachment } from './attachment.js';
 
 function describeEvent(event) {
   if (event.type === 'TEAM_ASSIGNED') {
@@ -13,6 +14,19 @@ function describeEvent(event) {
     return event.previousDeadline
       ? ['Изменён дедлайн', `${formatDeadline(event.previousDeadline)} → ${next}`]
       : ['Установлен дедлайн', next];
+  }
+  if (event.type === 'DEVELOPER_ASSIGNED') {
+    const next = developers[event.developerId]?.name ?? event.developerId;
+    const previous = event.previousAssignees.map(id => developers[id]?.name ?? id).join(', ');
+    return previous ? ['Сменён исполнитель', `${previous} → ${next}`] : ['Назначен исполнитель', next];
+  }
+  if (event.type === 'HANDED_OFF') {
+    return ['Передано на проверку', [`Версия ${event.version}`, event.summary, ...event.links].join('\n')];
+  }
+  if (event.type === 'REVIEW_RECORDED') {
+    const title = event.outcome === 'CLOSED' ? 'Баг закрыт' : 'Возвращено на доработку';
+    const details = [event.version && `Версия ${event.version}`, event.note];
+    return [title, details.filter(Boolean).join('\n')];
   }
   return null;
 }
@@ -27,10 +41,11 @@ export function renderTicketHistory(panel, ticket) {
     if (!content) continue;
 
     const [title, description] = content;
-    const item = cloneTemplate('history-event-template');
+    const item = cloneTemplate('history-event-template').firstElementChild;
     item.querySelector('.comment-meta').textContent = dateTimeFormat.format(new Date(event.createdAt));
     item.querySelector('[data-event-title]').textContent = `${title} · ${event.actorName}`;
     item.querySelector('[data-event-description]').textContent = description;
+    if (event.attachment) item.append(renderAttachment(event.attachment));
     items.append(item);
   }
   panel.querySelector('[data-history-events]').replaceChildren(items);
