@@ -1,4 +1,5 @@
-import { developers, getTeamDevelopers, statuses, teams } from '../data/demo-data.js';
+import { getTeamDevelopers, statuses, teams } from '../data/demo-data.js';
+import { getDeveloperName } from '../data/session.js';
 import { assignDeveloper, getHandoffErrors, getProblemErrors, getWorkflowActions, handoffForReview, recordReview, reportProblem } from '../data/ticket-store.js';
 import { formatDeadline, today } from '../dates.js';
 import { fillSelect, setFieldError } from '../ui.js';
@@ -45,7 +46,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate) {
 
   heading.textContent = headings[user.role];
   dialog.querySelector('[data-dialog-ticket]').textContent = `${ticket.number} · ${ticket.title}`;
-  fillSelect(developerField, teamDevelopers);
+  fillSelect(developerField, Object.fromEntries(Object.keys(teamDevelopers).map(id => [id, getDeveloperName(id)])));
 
   function render() {
     const { canAssign, canHandoff, canReportProblem, canReview } = getWorkflowActions(ticket, user);
@@ -54,7 +55,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate) {
     panel.querySelector('[data-team-details]').hidden = user.role === 'tester';
     panel.querySelector('[data-workflow-team]').textContent = teams[ticket.teamId] ?? 'Не назначена';
     panel.querySelector('[data-workflow-developers]').textContent =
-      assignees.map(id => developers[id]?.name ?? id).join(', ') || 'Не назначены';
+      assignees.map(getDeveloperName).join(', ') || 'Не назначены';
     panel.querySelector('[data-workflow-deadline]').textContent = formatDeadline(ticket.deadline);
     panel.querySelector('[data-handoff-details]').hidden = !handoff;
     panel.querySelector('[data-review-version]').textContent = handoff?.version ?? '';

@@ -2,6 +2,7 @@ import { software } from './data/demo-data.js';
 import { getCurrentUser, getDemoRole, getDemoRoleOptions } from './data/session.js';
 import { getTicket } from './data/ticket-store.js';
 import { mountNewTicket } from './screens/new-ticket.js';
+import { mountProfile } from './screens/profile.js';
 import { mountTicketDetail, mountTicketNotFound } from './screens/ticket-detail.js';
 import { createTicketList } from './screens/ticket-list.js';
 import { fillSelect, ticketHref } from './ui.js';
@@ -32,18 +33,35 @@ function onTicketCreated(ticket) {
   location.hash = ticketHref(ticket.number);
 }
 
+function updateAccount(currentUser) {
+  document.querySelector('[data-account-name]').textContent = currentUser.name;
+  document.querySelector('[data-account-role]').textContent = currentUser.roleLabel;
+  if (getDemoRole()) {
+    demoRoleSelect.replaceChildren();
+    fillSelect(demoRoleSelect, getDemoRoleOptions(), currentUser.accountId);
+  }
+}
+
 function renderRoute() {
   ticketList.unmount();
   const currentUser = getCurrentUser();
   const canCreateTicket = currentUser.role === 'tester';
-  document.querySelector('[data-account-name]').textContent = currentUser.name;
-  document.querySelector('[data-account-role]').textContent = currentUser.roleLabel;
-  demoRoleSelect.value = getDemoRole() ?? '';
+  updateAccount(currentUser);
   const path = location.hash.slice(1);
+  const profileActive = path === 'profile';
+  const ticketsLink = document.querySelector('.sidebar-nav a[href="#"]');
+  ticketsLink.classList.toggle('active', !profileActive);
+  ticketsLink.ariaCurrent = profileActive ? null : 'page';
+  document.querySelector('.account').ariaCurrent = profileActive ? 'page' : null;
+
+  if (profileActive) {
+    mountProfile(app, projectId, currentUser, updateAccount);
+    return;
+  }
 
   if (path === 'new') {
     if (canCreateTicket) {
-      mountNewTicket(app, projectId, onTicketCreated);
+      mountNewTicket(app, projectId, onTicketCreated, currentUser.name);
       return;
     }
     history.replaceState(null, '', '#');
@@ -76,7 +94,6 @@ function goToList() {
 fillSelect(projectSelect, software, projectId);
 const demoRole = getDemoRole();
 if (demoRole) {
-  fillSelect(demoRoleSelect, getDemoRoleOptions(), demoRole);
   demoRoleSelect.closest('label').hidden = false;
   demoRoleSelect.addEventListener('change', () => {
     const url = new URL(location.href);
@@ -93,7 +110,8 @@ if (demoRole) {
 projectSelect.addEventListener('change', () => {
   projectId = projectSelect.value;
   ticketList.reset();
-  goToList();
+  if (location.hash === '#profile') renderRoute();
+  else goToList();
 });
 
 document.querySelector('#projects-button').addEventListener('click', () => {

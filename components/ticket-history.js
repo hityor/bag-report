@@ -1,4 +1,5 @@
-import { developers, reporter, teams } from '../data/demo-data.js';
+import { reporter, teams } from '../data/demo-data.js';
+import { getDeveloperName } from '../data/session.js';
 import { formatDeadline } from '../dates.js';
 import { cloneTemplate, dateTimeFormat } from '../ui.js';
 import { renderAttachment } from './attachment.js';
@@ -21,8 +22,8 @@ function describeEvent(event) {
     return ['Сохранена очерёдность исправления', rank + '\n' + event.reason];
   }
   if (event.type === 'DEVELOPER_ASSIGNED') {
-    const next = developers[event.developerId]?.name ?? event.developerId;
-    const previous = event.previousAssignees.map(id => developers[id]?.name ?? id).join(', ');
+    const next = getDeveloperName(event.developerId);
+    const previous = event.previousAssignees.map(getDeveloperName).join(', ');
     return previous ? ['Сменён исполнитель', `${previous} → ${next}`] : ['Назначен исполнитель', next];
   }
   if (event.type === 'HANDED_OFF') {
@@ -43,7 +44,7 @@ function describeEvent(event) {
 
 export function renderTicketHistory(panel, ticket) {
   panel.querySelector('.comment-meta').textContent = dateTimeFormat.format(new Date(ticket.createdAt));
-  panel.querySelector('[data-history-entry]').textContent = `Создан баг-репорт · ${reporter}`;
+  panel.querySelector('[data-history-entry]').textContent = `Создан баг-репорт · ${ticket.reporterName ?? reporter}`;
 
   const items = document.createDocumentFragment();
   for (const event of ticket.history ?? []) {

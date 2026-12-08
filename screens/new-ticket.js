@@ -13,7 +13,7 @@ const requiredMessages = {
   priority: 'Выберите приоритет.',
 };
 
-export function mountNewTicket(root, projectId, onCreated) {
+export function mountNewTicket(root, projectId, onCreated, reporterName) {
   const view = cloneTemplate('new-ticket-template');
   const form = view.querySelector('form');
   const button = form.querySelector('[type="submit"]');
@@ -57,7 +57,7 @@ export function mountNewTicket(root, projectId, onCreated) {
       const attachment = await readAttachment(attachmentPicker.input.files[0]);
       const { steps, ...details } = values;
       const reproductionSteps = steps.split(/\r?\n/).map(step => step.trim()).filter(Boolean);
-      ticket = createTicket({ ...details, reproductionSteps, attachment });
+      ticket = createTicket({ ...details, reproductionSteps, attachment, reporterName });
     } catch {
       formError.textContent = 'Не удалось сохранить тикет. Проверьте размер файла и место в браузере.';
       formError.hidden = false;

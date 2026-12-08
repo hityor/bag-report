@@ -15,7 +15,7 @@ export function mountTicketDetail(root, ticket, { user, showRegistration }) {
   document.title = `${ticket.number} · Баг-трекер`;
   view.querySelector('h1').textContent = ticket.title;
   view.querySelector('.page-heading p').textContent =
-    `${ticket.number} · ${software[ticket.softwareId]} · Создала ${reporter} · ${timestamp}`;
+    `${ticket.number} · ${software[ticket.softwareId]} · Автор: ${ticket.reporterName ?? reporter} · ${timestamp}`;
 
   if (showRegistration) {
     view.querySelector('[data-registration]').textContent = `Баг-репорт ${ticket.number} создан.`;

@@ -17,7 +17,7 @@
       <button class="nav-item" id="projects-button" type="button"><span class="icon icon-projects" aria-hidden="true"></span>Проекты / ПО</button>
       <button class="nav-item" type="button" disabled><span class="icon icon-bell" aria-hidden="true"></span>Уведомления</button>
     </nav>
-    <div class="account"><span data-account-name></span><small data-account-role></small></div>
+    <a class="account" href="#profile"><small>Профиль</small><span data-account-name></span><small data-account-role></small></a>
     <label class="demo-role" hidden>Демороль
       <select id="demo-role"></select>
     </label>
@@ -32,6 +32,45 @@
     </header>
     <main id="app"></main>
   </div>
+
+  <template id="profile-template">
+    <div class="page-heading"><h1>Профиль</h1><p></p></div>
+    <div class="detail-grid">
+      <section class="panel detail">
+        <h2>Личные данные</h2>
+        <form class="profile-form" novalidate>
+          <div class="form-columns">
+            <label>Имя
+              <input name="firstName" autocomplete="given-name" required aria-describedby="profile-first-error">
+              <span class="field-error" id="profile-first-error" hidden></span>
+            </label>
+            <label>Фамилия
+              <input name="lastName" autocomplete="family-name" required aria-describedby="profile-last-error">
+              <span class="field-error" id="profile-last-error" hidden></span>
+            </label>
+          </div>
+          <label>Электронная почта
+            <input name="email" type="email" autocomplete="email" required aria-describedby="profile-email-error">
+            <span class="field-error" id="profile-email-error" hidden></span>
+          </label>
+          <p class="field-error" data-save-error role="alert" hidden></p>
+          <div class="form-actions">
+            <button class="button button--secondary" type="reset">Отмена</button>
+            <button class="button button--primary" type="submit">Сохранить изменения</button>
+          </div>
+        </form>
+      </section>
+      <aside class="panel detail">
+        <h2>Рабочие данные</h2>
+        <dl class="workflow-details">
+          <div class="plan-item"><dt data-profile-role-label></dt><dd data-profile-role></dd></div>
+          <div class="plan-item"><dt>Команда</dt><dd data-profile-team></dd></div>
+          <div class="plan-item" data-profile-lead-row><dt>Тимлид</dt><dd data-profile-lead></dd></div>
+        </dl>
+      </aside>
+    </div>
+    <p class="plan-status" role="status" data-profile-status></p>
+  </template>
 
   <template id="ticket-list-template">
     <div class="page-heading"><h1>Тикеты</h1><p></p></div>
