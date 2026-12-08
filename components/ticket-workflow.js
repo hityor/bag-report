@@ -1,6 +1,6 @@
 import { developers, getTeamDevelopers, statuses, teams } from '../data/demo-data.js';
-import { assignDeveloper, getHandoffErrors, getWorkflowActions, handoffForReview, recordReview } from '../data/ticket-store.js';
-import { formatDeadline } from '../dates.js';
+import { assignDeveloper, getHandoffErrors, getProblemErrors, getWorkflowActions, handoffForReview, recordReview, reportProblem } from '../data/ticket-store.js';
+import { formatDeadline, today } from '../dates.js';
 import { fillSelect, setFieldError } from '../ui.js';
 import { mountAttachmentPicker, readAttachment, renderAttachment } from './attachment.js';
 
@@ -15,6 +15,8 @@ const resultMessages = {
 const actions = {
   assign: { title: 'Назначение разработчика', section: 'assign', submit: 'Сохранить исполнителя', success: 'Исполнитель сохранён.' },
   handoff: { title: 'Передача на проверку', section: 'handoff', submit: 'Передать на проверку', success: 'Исправление передано на проверку.' },
+  delay: { title: 'Сообщить о задержке', section: 'problem', submit: 'Сохранить задержку', success: 'Задержка и предложенный срок сохранены.', outcome: 'DELAYED' },
+  fail: { title: 'Не удалось исправить', section: 'problem', submit: 'Сохранить результат', success: 'Причина неудачного исправления сохранена.', outcome: 'FAILED' },
   close: { title: 'Закрыть баг', section: 'review', submit: 'Закрыть баг', success: 'Баг закрыт. Результат сохранён в истории.', outcome: 'CLOSED' },
   rework: { title: 'Вернуть на доработку', section: 'review', submit: 'Вернуть на доработку', success: 'Баг возвращён на доработку.', outcome: 'REWORK' },
 };
@@ -46,7 +48,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate) {
   fillSelect(developerField, teamDevelopers);
 
   function render() {
-    const { canAssign, canHandoff, canReview } = getWorkflowActions(ticket, user);
+    const { canAssign, canHandoff, canReportProblem, canReview } = getWorkflowActions(ticket, user);
     const assignees = ticket.assignees ?? [];
     const handoff = ticket.currentReview;
     panel.querySelector('[data-team-details]').hidden = user.role === 'tester';
@@ -82,6 +84,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate) {
     triggers.assign.hidden = !canAssign;
     triggers.assign.textContent = assignees.length ? 'Изменить исполнителя' : 'Назначить разработчика';
     triggers.handoff.hidden = !canHandoff;
+    triggers.delay.hidden = triggers.fail.hidden = !canReportProblem;
     triggers.close.hidden = triggers.rework.hidden = !canReview;
   }
 
@@ -97,6 +100,10 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate) {
       for (const section of sections) {
         section.hidden = section.disabled = section.dataset.workflowFields !== action.section;
       }
+      const proposedDate = form.elements.namedItem('proposedDate');
+      proposedDate.disabled = proposedDate.closest('label').hidden = name !== 'delay';
+      dialog.querySelector('[data-extension-hint]').hidden = name !== 'delay';
+      proposedDate.min = today();
       const activeFields = form.querySelectorAll('select:enabled, textarea:enabled, input:enabled');
       for (const field of activeFields) setFieldError(field, '');
       if (name === 'assign') developerField.value = ticket.assignees?.[0] ?? '';
@@ -129,6 +136,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate) {
     const data = Object.fromEntries(new FormData(form));
     let errors = {};
     if (action.section === 'handoff') errors = getHandoffErrors(data);
+    if (action.section === 'problem') errors = getProblemErrors({ ...data, outcome: action.outcome }, ticket.deadline);
     if (action.section === 'assign' && !Object.hasOwn(teamDevelopers, data.developerId)) {
       errors.developerId = 'Выберите разработчика команды.';
     }
@@ -153,6 +161,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate) {
     try {
       if (action.section === 'assign') updated = assignDeveloper(ticket.number, data.developerId, user);
       else if (action.section === 'handoff') updated = handoffForReview(ticket.number, data, user);
+      else if (action.section === 'problem') updated = reportProblem(ticket.number, { ...data, outcome: action.outcome }, user);
       else {
         const attachment = await readAttachment(attachmentFile);
         updated = recordReview(ticket.number, {

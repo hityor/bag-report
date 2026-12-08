@@ -4,6 +4,7 @@ import { renderTicketHistory } from '../components/ticket-history.js';
 import { mountTicketPlan } from '../components/ticket-plan.js';
 import { mountTicketWorkflow } from '../components/ticket-workflow.js';
 import { reporter, software } from '../data/demo-data.js';
+import { formatDeadline } from '../dates.js';
 import { cloneTemplate, dateTimeFormat, fillTicketBadges, projectSubtitle } from '../ui.js';
 
 export function mountTicketDetail(root, ticket, { user, showRegistration }) {
@@ -36,10 +37,27 @@ export function mountTicketDetail(root, ticket, { user, showRegistration }) {
   const workflow = view.querySelector('.ticket-workflow');
   const historyPanel = view.querySelector('[data-discussion-history]');
   const plan = view.querySelector('.ticket-plan');
+  const problemPanel = view.querySelector('[data-problem-report]');
+  const orderFields = view.querySelectorAll('[data-fix-order]');
 
   function updateTicketSummary(updated) {
     fillTicketBadges(badges, updated);
+    const order = updated.fixOrder;
+    workflow.querySelector('[data-order-details]').hidden = !order;
+    for (const field of orderFields) {
+      field.textContent = order ? `Ранг ${order.rank} · ${order.reason}` : 'Пока не задана';
+    }
     renderTicketHistory(historyPanel, updated);
+    const problem = updated.history?.findLast(event => event.type === 'PROBLEM_REPORTED' && event.outcome === updated.status);
+    problemPanel.hidden = !problem;
+    if (problem) {
+      problemPanel.querySelector('[data-problem-title]').textContent = problem.outcome === 'DELAYED'
+        ? 'Причина задержки' : 'Причина неудачного исправления';
+      problemPanel.querySelector('[data-problem-reason]').textContent = problem.reason;
+      const proposed = problemPanel.querySelector('[data-proposed-date]');
+      proposed.hidden = !problem.proposedDate;
+      if (problem.proposedDate) proposed.textContent = 'Предложенный срок: ' + formatDeadline(problem.proposedDate);
+    }
   }
 
   updateTicketSummary(ticket);

@@ -90,7 +90,7 @@
 
   <template id="ticket-row-template">
     <tr>
-      <td class="ticket-title"><a></a></td>
+      <td class="ticket-title"><a></a><p class="plan-caption" data-fix-rank hidden></p></td>
       <td><span class="badge" data-status></span></td>
       <td><span class="badge" data-priority></span></td>
       <td data-team></td>
@@ -172,6 +172,11 @@
             </section>
           </div>
         </article>
+        <section class="panel detail" data-problem-report hidden>
+          <h2 data-problem-title></h2>
+          <p class="multiline" data-problem-reason></p>
+          <p class="plan-caption" data-proposed-date></p>
+        </section>
         <section class="panel detail" id="discussion" aria-label="Обсуждение">
           <h2>Обсуждение</h2>
           <div class="discussion-nav" aria-label="Раздел обсуждения">
@@ -200,6 +205,9 @@
       </div>
       <aside class="panel detail ticket-workflow" aria-labelledby="ticket-workflow-title">
         <h2 id="ticket-workflow-title" tabindex="-1">Проверка исправления</h2>
+        <dl class="workflow-details" data-order-details hidden>
+          <div class="plan-item"><dt>Очерёдность исправления</dt><dd class="multiline" data-fix-order></dd></div>
+        </dl>
         <dl class="workflow-details" data-team-details hidden>
           <div class="plan-item"><dt>Команда</dt><dd data-workflow-team></dd></div>
           <div class="plan-item"><dt>Исполнители</dt><dd data-workflow-developers></dd></div>
@@ -222,6 +230,8 @@
         <div class="workflow-actions">
           <button class="button button--secondary" type="button" data-workflow-action="assign" hidden>Назначить разработчика</button>
           <button class="button button--primary" type="button" data-workflow-action="handoff" hidden>Передать на проверку</button>
+          <button class="button button--secondary" type="button" data-workflow-action="delay" hidden>Сообщить о задержке</button>
+          <button class="button button--secondary" type="button" data-workflow-action="fail" hidden>Не удалось исправить</button>
           <button class="button button--primary" type="button" data-workflow-action="close" hidden>Закрыть баг</button>
           <button class="button button--secondary" type="button" data-workflow-action="rework" hidden>Вернуть на доработку</button>
         </div>
@@ -252,6 +262,17 @@
                 <textarea name="summary" required maxlength="2000" aria-describedby="workflow-summary-error"></textarea>
                 <span class="field-error" id="workflow-summary-error" hidden></span>
               </label>
+            </fieldset>
+            <fieldset class="workflow-fields" data-workflow-fields="problem" hidden disabled>
+              <label>Причина *
+                <textarea name="reason" required maxlength="2000" aria-describedby="workflow-reason-error"></textarea>
+                <span class="field-error" id="workflow-reason-error" hidden></span>
+              </label>
+              <label hidden>Предлагаемый срок исправления *
+                <input type="date" name="proposedDate" required disabled aria-describedby="workflow-proposed-date-error">
+                <span class="field-error" id="workflow-proposed-date-error" hidden></span>
+              </label>
+              <p class="plan-caption" data-extension-hint hidden>Действующий дедлайн меняет руководитель ПО.</p>
             </fieldset>
             <fieldset class="workflow-fields" data-workflow-fields="review" hidden disabled>
               <p class="plan-caption" data-review-context></p>
@@ -287,8 +308,38 @@
               <button class="button button--secondary" type="button" data-edit-deadline>Установить дедлайн</button>
             </dd>
           </div>
+          <div class="plan-item">
+            <dt>Очерёдность исправления</dt>
+            <dd>
+              <p class="multiline" data-fix-order></p>
+              <button class="button button--secondary" type="button" data-edit-order>Задать порядок</button>
+            </dd>
+          </div>
         </dl>
         <p class="plan-status" role="status" data-plan-status></p>
+
+        <dialog class="ticket-dialog" aria-labelledby="order-title" data-order-dialog>
+          <h2 id="order-title">Очерёдность исправления</h2>
+          <p class="plan-caption" data-dialog-ticket></p>
+          <form novalidate>
+            <div class="workflow-fields">
+              <label>Место в очереди *
+                <input type="number" name="rank" required min="1" step="1" aria-describedby="rank-error">
+                <span class="field-error" id="rank-error" hidden></span>
+              </label>
+              <label>Основание *
+                <textarea name="reason" required aria-describedby="order-reason-error"></textarea>
+                <span class="field-error" id="order-reason-error" hidden></span>
+              </label>
+              <p class="plan-caption">Сначала идут тикеты с меньшим рангом. Тикеты без ранга — в конце очереди.</p>
+            </div>
+            <p class="field-error" role="alert" data-save-error hidden></p>
+            <div class="form-actions">
+              <button class="button button--secondary" type="button" data-dialog-cancel>Отмена</button>
+              <button class="button button--primary" type="submit">Сохранить очередь</button>
+            </div>
+          </form>
+        </dialog>
 
         <dialog class="ticket-dialog" aria-labelledby="assign-team-title" data-team-dialog>
           <h2 id="assign-team-title"></h2>

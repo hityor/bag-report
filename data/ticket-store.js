@@ -79,16 +79,64 @@ export function setDeadline(number, deadline, actorName) {
   });
 }
 
+export function getFixOrderErrors({ rank, reason }) {
+  const errors = {};
+  if (!Number.isSafeInteger(rank) || rank < 1) errors.rank = 'Введите целое число больше нуля.';
+  if (!reason?.trim()) errors.reason = 'Укажите основание для такого порядка.';
+  return errors;
+}
+
+export function setFixOrder(number, { rank, reason }, user) {
+  return updateTicket(number, user.name, ticket => {
+    if (user.role !== 'manager') throw new Error('Порядок исправления задаёт руководитель ПО.');
+    const errors = Object.values(getFixOrderErrors({ rank, reason }));
+    if (errors.length) throw new Error(errors[0]);
+    const fixOrder = { rank, reason: reason.trim() };
+    const previous = ticket.fixOrder;
+    if (previous?.rank === rank && previous.reason === fixOrder.reason) return null;
+    return {
+      fields: { fixOrder },
+      event: { type: 'FIX_ORDER_SET', ...fixOrder, previousRank: previous?.rank },
+    };
+  });
+}
+
 const teamWorkStatuses = ['TEAM_ASSIGNED', 'IN_PROGRESS', 'REWORK', 'DELAYED', 'FAILED'];
 
 export function getWorkflowActions(ticket, user) {
   const ownTeam = user.role === 'lead' && ticket.teamId && ticket.teamId === user.teamId;
-  const canAssign = Boolean(ownTeam && teamWorkStatuses.includes(ticket.status));
+  const canManageWork = Boolean(ownTeam && teamWorkStatuses.includes(ticket.status));
   return {
-    canAssign,
-    canHandoff: canAssign && ticket.status !== 'TEAM_ASSIGNED' && Boolean(ticket.assignees?.length),
+    canAssign: canManageWork,
+    canReportProblem: canManageWork,
+    canHandoff: canManageWork && ticket.status !== 'TEAM_ASSIGNED' && Boolean(ticket.assignees?.length),
     canReview: user.role === 'tester' && ticket.status === 'READY_FOR_REVIEW',
   };
+}
+
+export function getProblemErrors({ outcome, reason, proposedDate }, deadline) {
+  const errors = {};
+  if (!reason?.trim()) errors.reason = 'Опишите причину.';
+  if (outcome === 'DELAYED') {
+    if (!isAllowedDeadline(proposedDate)) errors.proposedDate = 'Укажите сегодняшнюю или более позднюю дату.';
+    else if (deadline && proposedDate <= deadline) errors.proposedDate = 'Предложите дату позже действующего дедлайна.';
+  }
+  return errors;
+}
+
+export function reportProblem(number, details, user) {
+  return updateTicket(number, user.name, ticket => {
+    const { outcome, reason, proposedDate } = details;
+    if (!getWorkflowActions(ticket, user).canReportProblem || !['DELAYED', 'FAILED'].includes(outcome)) {
+      throw new Error('Для этого тикета недоступно изменение результата работы.');
+    }
+    const errors = Object.values(getProblemErrors(details, ticket.deadline));
+    if (errors.length) throw new Error(errors[0]);
+
+    const event = { type: 'PROBLEM_REPORTED', outcome, reason: reason.trim() };
+    if (outcome === 'DELAYED') event.proposedDate = proposedDate;
+    return { fields: { status: outcome, currentReview: null }, event };
+  });
 }
 
 export function assignDeveloper(number, developerId, user) {

@@ -3,6 +3,7 @@ import { listTickets } from '../data/ticket-store.js';
 import { cloneTemplate, fillSelect, fillTicketBadges, projectSubtitle, ticketHref } from '../ui.js';
 
 const pageSize = 5;
+const priorityOrder = Object.keys(priorities);
 const emptyFilters = { query: '', status: '', priority: '', teamId: '' };
 const plural = new Intl.PluralRules('ru-RU');
 const ticketNouns = { one: 'тикет', few: 'тикета', many: 'тикетов' };
@@ -15,6 +16,11 @@ function renderRow(ticket) {
   const link = row.querySelector('a');
   link.href = ticketHref(ticket.number);
   link.textContent = ticket.number + '\u00a0 ' + ticket.title;
+  if (ticket.fixOrder) {
+    const rankLabel = row.querySelector('[data-fix-rank]');
+    rankLabel.textContent = `Ранг ${ticket.fixOrder.rank}`;
+    rankLabel.hidden = false;
+  }
 
   fillTicketBadges(row, ticket);
   row.querySelector('[data-team]').textContent = teams[ticket.teamId] ?? 'Не назначена';
@@ -22,6 +28,16 @@ function renderRow(ticket) {
     ? deadlineFormat.format(new Date(ticket.deadline)).replaceAll('.', '').replace(/ г$/, '')
     : '—';
   return row;
+}
+
+function compareFixOrder(a, b) {
+  if (!a.fixOrder && !b.fixOrder) return 0;
+  if (!a.fixOrder) return 1;
+  if (!b.fixOrder) return -1;
+  return a.fixOrder.rank - b.fixOrder.rank
+    || priorityOrder.indexOf(a.priority) - priorityOrder.indexOf(b.priority)
+    || Date.parse(a.createdAt) - Date.parse(b.createdAt)
+    || a.number.localeCompare(b.number, 'ru', { numeric: true });
 }
 
 function filterTickets(tickets, filters) {
@@ -70,7 +86,7 @@ export function createTicketList(onQueryChange) {
 
     function updateResults() {
       const projectTickets = listTickets().filter(ticket => ticket.softwareId === projectId);
-      const tickets = filterTickets(projectTickets, filters);
+      const tickets = filterTickets(projectTickets, filters).sort(compareFixOrder);
       page = Math.min(page, Math.max(0, Math.ceil(tickets.length / pageSize) - 1));
       const visible = tickets.slice(page * pageSize, (page + 1) * pageSize);
       const total = projectTickets.length;

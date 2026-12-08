@@ -15,6 +15,11 @@ function describeEvent(event) {
       ? ['Изменён дедлайн', `${formatDeadline(event.previousDeadline)} → ${next}`]
       : ['Установлен дедлайн', next];
   }
+  if (event.type === 'FIX_ORDER_SET') {
+    const rank = event.previousRank && event.previousRank !== event.rank
+      ? `Ранг ${event.previousRank} → ${event.rank}` : `Ранг ${event.rank}`;
+    return ['Сохранена очерёдность исправления', rank + '\n' + event.reason];
+  }
   if (event.type === 'DEVELOPER_ASSIGNED') {
     const next = developers[event.developerId]?.name ?? event.developerId;
     const previous = event.previousAssignees.map(id => developers[id]?.name ?? id).join(', ');
@@ -22,6 +27,11 @@ function describeEvent(event) {
   }
   if (event.type === 'HANDED_OFF') {
     return ['Передано на проверку', [`Версия ${event.version}`, event.summary, ...event.links].join('\n')];
+  }
+  if (event.type === 'PROBLEM_REPORTED') {
+    return event.outcome === 'FAILED'
+      ? ['Не удалось исправить', event.reason]
+      : ['Заявлена задержка', event.reason + '\nПредложенный срок: ' + formatDeadline(event.proposedDate)];
   }
   if (event.type === 'REVIEW_RECORDED') {
     const title = event.outcome === 'CLOSED' ? 'Баг закрыт' : 'Возвращено на доработку';
