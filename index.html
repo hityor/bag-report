@@ -15,7 +15,7 @@
       <p class="nav-caption">Рабочее пространство</p>
       <a class="nav-item active" href="#" aria-current="page"><span class="icon icon-ticket" aria-hidden="true"></span>Тикеты</a>
       <a class="nav-item" href="#projects"><span class="icon icon-projects" aria-hidden="true"></span>Проекты / ПО</a>
-      <button class="nav-item" type="button" disabled><span class="icon icon-bell" aria-hidden="true"></span>Уведомления</button>
+      <a class="nav-item" href="#notifications"><span class="icon icon-bell" aria-hidden="true"></span>Уведомления</a>
     </nav>
     <a class="account" href="#profile"><small>Профиль</small><span data-account-name></span><small data-account-role></small></a>
     <label class="demo-role" hidden>Демороль
@@ -32,6 +32,44 @@
     </header>
     <main id="app"></main>
   </div>
+
+  <template id="back-link-template">
+    <a class="back-link"><span aria-hidden="true">←</span><span data-back-label></span></a>
+  </template>
+
+  <template id="notifications-template">
+    <div class="page-heading"><h1>Уведомления</h1><p></p></div>
+    <section class="panel detail" aria-labelledby="feed-heading">
+      <div class="feed-heading">
+        <h2 id="feed-heading">Последние события</h2>
+        <button class="button button--secondary" type="button" data-read-all>Отметить всё прочитанным</button>
+      </div>
+      <div class="discussion-nav" role="group" aria-label="Фильтр уведомлений">
+        <button type="button" data-filter="all" aria-pressed="true">Все уведомления</button>
+        <button type="button" data-filter="unread" aria-pressed="false">Непрочитанные <span data-unread-count></span></button>
+      </div>
+      <ul class="notification-list"></ul>
+      <div class="empty" data-feed-empty hidden>
+        <div><h3></h3><p></p><a class="button button--secondary">Перейти к тикетам</a></div>
+      </div>
+      <p class="plan-status" role="status"></p>
+      <p class="field-error" role="alert"></p>
+    </section>
+  </template>
+
+  <template id="notification-template">
+    <li>
+      <a class="notification">
+        <span class="icon icon-bell" aria-hidden="true"></span>
+        <span class="notification-copy">
+          <strong></strong>
+          <span data-body></span>
+          <span class="notification-action">Открыть тикет</span>
+        </span>
+        <time></time>
+      </a>
+    </li>
+  </template>
 
   <template id="profile-template">
     <div class="page-heading"><h1>Профиль</h1><p></p></div>
@@ -467,7 +505,6 @@
 
   <template id="ticket-not-found-template">
     <div class="page-heading"><h1>Тикет не найден</h1><p></p></div>
-    <a class="button button--secondary" href="#">К списку тикетов</a>
   </template>
 
   <template id="comment-template">

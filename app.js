@@ -1,7 +1,9 @@
 import { listProjects, projectOptions } from './data/project-store.js';
+import { mountBackLink } from './components/back-link.js';
 import { getCurrentUser, getDemoRole, getDemoRoleOptions } from './data/session.js';
 import { getTicket } from './data/ticket-store.js';
 import { mountNewTicket } from './screens/new-ticket.js';
+import { mountNotifications } from './screens/notifications.js';
 import { mountProfile } from './screens/profile.js';
 import { mountNewProject, mountProjects } from './screens/projects.js';
 import { mountTicketDetail, mountTicketNotFound } from './screens/ticket-detail.js';
@@ -18,6 +20,7 @@ const demoRoleSelect = document.querySelector('#demo-role');
 let projectId = 'campus';
 let registeredTicketNumber;
 let createdProject;
+let pendingLink;
 
 function ticketFromPath(path) {
   let number;
@@ -45,6 +48,11 @@ function updateAccount(currentUser) {
 }
 
 function renderRoute() {
+  renderScreen();
+  mountBackLink(app, projectId);
+}
+
+function renderScreen() {
   ticketList.unmount();
   const currentUser = getCurrentUser();
   const canCreateTicket = currentUser.role === 'tester';
@@ -57,6 +65,7 @@ function renderRoute() {
     path = 'projects';
   }
   let selected = projectId;
+  if (path === 'notifications' && history.state?.notificationProject) selected = history.state.notificationProject;
   if (path.startsWith('project/')) selected = path.slice('project/'.length);
   if (!Object.hasOwn(options, selected)) {
     selected = projects[0].id;
@@ -69,14 +78,21 @@ function renderRoute() {
 
   const profileActive = path === 'profile';
   const projectsActive = path === 'projects' || path === 'projects/new';
-  const ticketsLink = document.querySelector('.sidebar-nav a[href="#"]');
-  const projectsLink = document.querySelector('.sidebar-nav a[href="#projects"]');
-  ticketsLink.classList.toggle('active', !profileActive && !projectsActive);
-  ticketsLink.ariaCurrent = profileActive || projectsActive ? null : 'page';
-  projectsLink.classList.toggle('active', projectsActive);
-  projectsLink.ariaCurrent = projectsActive ? 'page' : null;
+  let activeLink = '#';
+  if (projectsActive) activeLink = '#projects';
+  if (path === 'notifications') activeLink = '#notifications';
+  for (const link of document.querySelectorAll('.sidebar-nav a')) {
+    const active = !profileActive && link.getAttribute('href') === activeLink;
+    link.classList.toggle('active', active);
+    link.ariaCurrent = active ? 'page' : null;
+  }
   document.querySelector('.account').ariaCurrent = profileActive ? 'page' : null;
 
+  if (path === 'notifications') {
+    history.replaceState({ ...history.state, notificationProject: projectId }, '');
+    mountNotifications(app, projectId, options[projectId]);
+    return;
+  }
   if (path === 'projects/new') {
     mountNewProject(app, currentUser, project => {
       createdProject = project;
@@ -135,7 +151,7 @@ if (demoRole) {
     const url = new URL(location.href);
     if (demoRoleSelect.value === 'tester') url.searchParams.delete('role');
     else url.searchParams.set('role', demoRoleSelect.value);
-    history.replaceState(null, '', url);
+    history.replaceState(history.state, '', url);
     registeredTicketNumber = undefined;
     renderRoute();
   });
@@ -146,7 +162,10 @@ if (demoRole) {
 projectSelect.addEventListener('change', () => {
   projectId = projectSelect.value;
   ticketList.reset();
-  if (location.hash === '#profile') renderRoute();
+  if (location.hash === '#notifications') {
+    history.replaceState({ ...history.state, notificationProject: projectId }, '');
+    renderRoute();
+  } else if (location.hash === '#profile') renderRoute();
   else goToList();
 });
 
@@ -156,7 +175,20 @@ globalSearch.addEventListener('submit', event => {
 });
 searchInput.addEventListener('input', () => ticketList.setQuery(searchInput.value));
 
-window.addEventListener('hashchange', () => {
+// Remember only links followed inside this app. A direct URL gets a local fallback.
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (location.hash === '#new' || location.hash === '#projects/new' || link.href === location.href) return;
+  pendingLink = { source: location.href, destination: link.href };
+});
+
+window.addEventListener('hashchange', event => {
+  if (pendingLink?.source === event.oldURL && pendingLink.destination === event.newURL) {
+    const source = new URL(event.oldURL);
+    history.replaceState({ ...history.state, backFrom: { hash: source.hash || '#', search: source.search } }, '');
+  }
+  pendingLink = undefined;
   renderRoute();
   const heading = app.querySelector('h1');
   heading.tabIndex = -1;
