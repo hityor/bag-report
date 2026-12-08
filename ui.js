@@ -1,4 +1,5 @@
-import { priorities, software, statuses } from './data/demo-data.js';
+import { priorities, statuses } from './data/demo-data.js';
+import { projectOptions } from './data/project-store.js';
 
 export const dateTimeFormat = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -15,7 +16,7 @@ export function fillSelect(select, options, selected = '') {
 }
 
 export function projectSubtitle(projectId) {
-  return `${software[projectId]} · Веб-приложение`;
+  return `${projectOptions()[projectId]} · Веб-приложение`;
 }
 
 export function ticketHref(number) {

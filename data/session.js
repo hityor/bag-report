@@ -1,7 +1,7 @@
 import { developers, reporter, teamLeads, teams } from './demo-data.js';
 
 const tester = { name: reporter, role: 'tester', roleLabel: 'Тестировщик' };
-const manager = { name: 'Алексей Ким', role: 'manager', roleLabel: 'Руководитель ПО' };
+const manager = { name: 'Алексей Ким', role: 'manager', roleLabel: 'Руководитель ПО', canRegisterSoftware: true };
 const localHosts = ['localhost', '127.0.0.1', '[::1]'];
 const demoUsers = {
   tester,

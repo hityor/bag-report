@@ -3,7 +3,8 @@ import { mountDiscussion } from '../components/discussion.js';
 import { renderTicketHistory } from '../components/ticket-history.js';
 import { mountTicketPlan } from '../components/ticket-plan.js';
 import { mountTicketWorkflow } from '../components/ticket-workflow.js';
-import { reporter, software } from '../data/demo-data.js';
+import { reporter } from '../data/demo-data.js';
+import { projectOptions } from '../data/project-store.js';
 import { formatDeadline } from '../dates.js';
 import { cloneTemplate, dateTimeFormat, fillTicketBadges, projectSubtitle } from '../ui.js';
 
@@ -15,7 +16,7 @@ export function mountTicketDetail(root, ticket, { user, showRegistration }) {
   document.title = `${ticket.number} · Баг-трекер`;
   view.querySelector('h1').textContent = ticket.title;
   view.querySelector('.page-heading p').textContent =
-    `${ticket.number} · ${software[ticket.softwareId]} · Автор: ${ticket.reporterName ?? reporter} · ${timestamp}`;
+    `${ticket.number} · ${projectOptions()[ticket.softwareId]} · Автор: ${ticket.reporterName ?? reporter} · ${timestamp}`;
 
   if (showRegistration) {
     view.querySelector('[data-registration]').textContent = `Баг-репорт ${ticket.number} создан.`;

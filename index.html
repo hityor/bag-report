@@ -14,7 +14,7 @@
     <nav class="sidebar-nav" aria-label="Рабочее пространство">
       <p class="nav-caption">Рабочее пространство</p>
       <a class="nav-item active" href="#" aria-current="page"><span class="icon icon-ticket" aria-hidden="true"></span>Тикеты</a>
-      <button class="nav-item" id="projects-button" type="button"><span class="icon icon-projects" aria-hidden="true"></span>Проекты / ПО</button>
+      <a class="nav-item" href="#projects"><span class="icon icon-projects" aria-hidden="true"></span>Проекты / ПО</a>
       <button class="nav-item" type="button" disabled><span class="icon icon-bell" aria-hidden="true"></span>Уведомления</button>
     </nav>
     <a class="account" href="#profile"><small>Профиль</small><span data-account-name></span><small data-account-role></small></a>
@@ -72,6 +72,48 @@
     <p class="plan-status" role="status" data-profile-status></p>
   </template>
 
+  <template id="projects-template">
+    <div class="page-heading"><h1>Программное обеспечение</h1><p>Рабочие продукты и проекты</p></div>
+    <section class="panel detail">
+      <h2>Доступное ПО</h2>
+      <a class="button button--primary" href="#projects/new" data-register-project>Добавить ПО</a>
+      <div class="project-list"></div>
+    </section>
+    <p class="plan-status" role="status"></p>
+  </template>
+
+  <template id="project-card-template">
+    <article class="panel project-card">
+      <h3></h3>
+      <p class="multiline" data-project-description></p>
+      <p class="plan-caption" data-project-manager></p>
+      <details>
+        <summary>Команды проекта</summary>
+        <div class="project-teams"></div>
+      </details>
+      <a class="button button--secondary" data-project-tickets>Открыть тикеты</a>
+    </article>
+  </template>
+
+  <template id="new-project-template">
+    <div class="page-heading"><h1>Добавление ПО</h1><p>Рабочие продукты и проекты</p></div>
+    <form class="panel ticket-form" novalidate>
+      <h2>Основные сведения</h2>
+      <label>Название ПО *
+        <input name="name" required aria-describedby="project-name-error">
+        <span class="field-error" id="project-name-error" hidden></span>
+      </label>
+      <label>Описание <textarea name="description"></textarea></label>
+      <label>Руководитель <input name="manager" readonly></label>
+      <p class="plan-caption">Создатель становится руководителем ПО. Участники и команды задаются при настройке проекта.</p>
+      <p class="field-error" role="alert" data-save-error hidden></p>
+      <div class="form-actions">
+        <a class="button button--secondary" href="#projects">Отмена</a>
+        <button class="button button--primary" type="submit">Добавить ПО</button>
+      </div>
+    </form>
+  </template>
+
   <template id="ticket-list-template">
     <div class="page-heading"><h1>Тикеты</h1><p></p></div>
     <div class="list-toolbar">
@@ -79,6 +121,7 @@
       <span class="summary-pill" data-unassigned-tickets></span>
       <span class="summary-pill" data-ready-tickets></span>
       <a class="button button--primary create-button" data-tester-action href="#new">Создать баг-репорт</a>
+      <a class="button button--secondary" data-register-project href="#projects/new" hidden>Добавить ПО</a>
     </div>
     <section class="panel ticket-list" aria-labelledby="list-heading">
       <h2 id="list-heading">Все тикеты</h2>

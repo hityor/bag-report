@@ -1,5 +1,6 @@
 import { mountAttachmentPicker, readAttachment } from '../components/attachment.js';
-import { priorities, software } from '../data/demo-data.js';
+import { priorities } from '../data/demo-data.js';
+import { projectOptions } from '../data/project-store.js';
 import { createTicket } from '../data/ticket-store.js';
 import { cloneTemplate, fillSelect, projectSubtitle, setFieldError } from '../ui.js';
 
@@ -21,7 +22,7 @@ export function mountNewTicket(root, projectId, onCreated, reporterName) {
   const attachmentPicker = mountAttachmentPicker(form.querySelector('.materials'), { inlinePreview: true });
 
   view.querySelector('.page-heading p').textContent = projectSubtitle(projectId);
-  fillSelect(form.elements.namedItem('softwareId'), software, projectId);
+  fillSelect(form.elements.namedItem('softwareId'), projectOptions(), projectId);
   fillSelect(form.elements.namedItem('priority'), priorities);
 
   form.addEventListener('input', event => {

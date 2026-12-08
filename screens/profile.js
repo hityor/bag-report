@@ -1,4 +1,5 @@
-import { getProjectTeams, software } from '../data/demo-data.js';
+import { getProjectTeams } from '../data/demo-data.js';
+import { projectOptions } from '../data/project-store.js';
 import { getUser, saveCurrentProfile } from '../data/session.js';
 import { cloneTemplate, projectSubtitle, setFieldError } from '../ui.js';
 
@@ -13,7 +14,7 @@ export function mountProfile(root, projectId, user, onSaved) {
 
   document.title = 'Профиль · Баг-трекер';
   view.querySelector('.page-heading p').textContent = projectSubtitle(projectId);
-  view.querySelector('[data-profile-role-label]').textContent = 'Роль в ' + software[projectId];
+  view.querySelector('[data-profile-role-label]').textContent = 'Роль в ' + projectOptions()[projectId];
   view.querySelector('[data-profile-role]').textContent = user.roleLabel;
   view.querySelector('[data-profile-team]').textContent = team ?? 'Команда не назначена';
   view.querySelector('[data-profile-lead-row]').hidden = !team;
