@@ -1,7 +1,9 @@
+import { renderAttachment } from '../components/attachment.js';
 import { mountServerDiscussion } from '../components/discussion.js';
 import { renderServerTicketHistory } from '../components/ticket-history.js';
 import { mountTicketPlan } from '../components/ticket-plan.js';
 import { mountTicketWorkflow } from '../components/ticket-workflow.js';
+import { createAttachmentSubmit } from '../data/attachment-api.js';
 import { parseLinks, teamWorkStatuses } from '../data/ticket-store.js';
 import { formatDeadline } from '../dates.js';
 import { cloneTemplate, fillTicketBadges } from '../ui.js';
@@ -23,23 +25,18 @@ function presentTicket(ticket) {
       id: report.id, version: report.releaseVersion, summary: report.summary, links: report.commitLinks,
     },
     reviewNote: reviewed ? report?.verification?.details ?? ticket.outcomeReason : '',
+    reviewAttachments: reviewed ? report?.verification?.attachments : undefined,
   };
 }
 
-function appendAttachmentNames(article, files) {
+function appendAttachments(article, files) {
   if (!files.length) return;
   const heading = document.createElement('h3');
   heading.textContent = 'Материалы';
-  const list = document.createElement('ul');
-  for (const file of files) {
-    const item = document.createElement('li');
-    item.textContent = file.fileName;
-    list.append(item);
-  }
-  article.append(heading, list);
+  article.append(heading, ...files.map(renderAttachment));
 }
 
-export function mountServerTicket(root, initialTicket, project, { created, user, request, target, reload }) {
+export function mountServerTicket(root, initialTicket, project, { teams, created, user, request, target, reload }) {
   const ticket = presentTicket(initialTicket);
   const view = ticketDetailView(ticket, project?.name ?? ticket.softwareId, memberName(ticket.reporter), created);
   const discussion = view.querySelector('#discussion');
@@ -51,8 +48,14 @@ export function mountServerTicket(root, initialTicket, project, { created, user,
   const path = '/tickets/' + encodeURIComponent(ticket.id);
   const timeZone = project?.timeZone;
   const projectManagers = project?.manager ? [project.manager] : [];
-  const memberList = updated => [updated.reporter, ...updated.assignees, ...projectManagers];
-  const teamNameFor = id => id;
+  const projectTeams = new Map(teams.map(team => [team.id, team]));
+  const teamMembers = teams.flatMap(team => [team.lead, ...team.developers]);
+  const submitWithAttachment = createAttachmentSubmit(request);
+  const teamNameFor = id => projectTeams.get(id)?.name ?? id;
+  function memberList(updated) {
+    const lead = projectTeams.get(updated.teamId)?.lead;
+    return [updated.reporter, ...updated.assignees, ...projectManagers, ...(lead ? [lead] : [])];
+  }
   const role = user.roles.includes('TeamLead') ? 'lead' : user.roles.includes('Tester') ? 'tester'
     : user.roles.includes('Developer') ? 'developer' : 'viewer';
   const isManager = project?.manager?.id === user.employeeId;
@@ -72,7 +75,7 @@ export function mountServerTicket(root, initialTicket, project, { created, user,
     proposedField.textContent = proposed ? 'Предложенный срок: ' + formatDeadline(proposed) : '';
 
     const people = memberList(updated);
-    renderServerTicketHistory(discussion, updated.events, people);
+    renderServerTicketHistory(discussion, updated, [...teamMembers, ...people], teamNameFor);
     discussionActions.updatePeople(people);
   }
 
@@ -94,8 +97,10 @@ export function mountServerTicket(root, initialTicket, project, { created, user,
 
   function actionsFor(updated) {
     const working = Boolean(updated.teamId) && teamWorkStatuses.includes(updated.status);
-    const lead = working && role === 'lead' && user.teamIds.includes(updated.teamId);
+    const team = projectTeams.get(updated.teamId);
+    const lead = working && role === 'lead' && team?.lead.id === user.employeeId;
     return {
+      canAssign: lead && team.developers.length > 0,
       canReportProblem: lead,
       canHandoff: lead && updated.assignees.length > 0,
       needsAssignees: lead && updated.assignees.length === 0,
@@ -104,17 +109,19 @@ export function mountServerTicket(root, initialTicket, project, { created, user,
     };
   }
 
-  async function saveWork(action, updated, data) {
+  async function saveWork(action, updated, data, file) {
     switch (action) {
+      case 'assign': return saveChange('/assignees', 'PUT', { developerIds: data.developerIds });
       case 'handoff': return saveChange('/work/handoffs', 'POST', {
         summary: data.summary.trim(), releaseVersion: data.version.trim(), commitLinks: parseLinks(data.links),
       });
       case 'delay': return saveChange('/work/delays', 'POST', { reason: data.reason.trim(), proposedDate: data.proposedDate });
       case 'fail': return saveChange('/work/failures', 'POST', { reason: data.reason.trim() });
       case 'close':
-      case 'rework': return saveChange('/work/verifications', 'POST', {
-        workReportId: updated.currentReview.id, passed: action === 'close', details: data.note.trim() || null,
-      });
+      case 'rework': return submitWithAttachment(updated.softwareId, file, attachments =>
+        saveChange('/work/verifications', 'POST', {
+          workReportId: updated.currentReview.id, passed: action === 'close', details: data.note.trim() || null, attachments,
+        }));
       case 'report':
       case 'blocker': {
         const comment = action === 'report'
@@ -127,7 +134,7 @@ export function mountServerTicket(root, initialTicket, project, { created, user,
     }
   }
 
-  appendAttachmentNames(view.querySelector('article'), ticket.attachments);
+  appendAttachments(view.querySelector('article'), ticket.attachments);
   root.replaceChildren(view);
   const eventId = target.get('event');
   const commentId = target.get('comment');
@@ -148,7 +155,7 @@ export function mountServerTicket(root, initialTicket, project, { created, user,
     workflow.hidden = true;
     plan.hidden = false;
     mountTicketPlan(plan, ticket, user, updateSummary, {
-      projectTeams: Object.fromEntries(project.teamIds.map(id => [id, teamNameFor(id)])),
+      projectTeams: Object.fromEntries(teams.map(team => [team.id, team.name])),
       teamNameFor, timeZone,
       saveTeam: teamId => saveChange('/team', 'PUT', { teamId }),
       saveDeadline: deadline => saveChange('/deadline', 'PUT', { deadline }),
@@ -156,8 +163,10 @@ export function mountServerTicket(root, initialTicket, project, { created, user,
     });
   } else {
     mountTicketWorkflow(workflow, ticket, { role }, updateSummary, {
-      teamNameFor, timeZone, developers: {}, developerNameFor: memberName, actionsFor, save: saveWork,
-      showTeam: true, allowAttachments: false,
+      teamNameFor, timeZone, developerNameFor: memberName, actionsFor, save: saveWork,
+      developerOptionsFor: updated => Object.fromEntries((projectTeams.get(updated.teamId)?.developers ?? [])
+        .map(member => [member.id, memberName(member)])),
+      showTeam: true, multipleAssignees: true,
     });
   }
   if (eventId) {

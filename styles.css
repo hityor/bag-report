@@ -179,7 +179,7 @@ td { height: 85px; border-bottom: 1px solid var(--line); }
 }
 
 label { display: grid; align-content: start; gap: 5px; min-width: 0; font-size: 12px; }
-input:not([type="file"]), select, textarea {
+input:not([type="file"], [type="checkbox"]), select, textarea {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -189,7 +189,7 @@ input:not([type="file"]), select, textarea {
   background: var(--surface);
   font-size: 14px;
 }
-input:not([type="file"]):focus,
+input:not([type="file"], [type="checkbox"]):focus,
 select:focus,
 textarea:focus,
 .attachment-picker:focus-within .attachment-trigger {
@@ -235,6 +235,10 @@ textarea { display: block; height: 80px; min-height: 80px; resize: vertical; }
 .workflow-actions { display: grid; gap: 8px; }
 .workflow-actions:has(button:not([hidden])) { margin-top: 16px; }
 .workflow-fields { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.workflow-fields legend { margin-bottom: 8px; font-size: 13px; font-weight: 550; }
+.assignee-choices { display: grid; gap: 6px; }
+.assignee-choices label { display: flex; align-items: center; gap: 8px; min-height: 34px; font-size: 14px; }
+.assignee-choices input { margin: 0; accent-color: var(--accent); }
 .plan-status:not(:empty) {
   margin-top: 16px;
   padding: 8px 12px;

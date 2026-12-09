@@ -3,6 +3,20 @@ import { registerProject } from '../data/project-store.js';
 import { getDeveloperName, getUser } from '../data/session.js';
 import { cloneTemplate, setFieldError } from '../ui.js';
 
+function renderTeam(name, leadName, developerNames) {
+  const team = document.createElement('section');
+  const heading = document.createElement('h4');
+  const lead = document.createElement('p');
+  const members = document.createElement('p');
+  heading.textContent = name;
+  lead.textContent = 'Тимлид: ' + leadName;
+  members.textContent = developerNames.length ? 'Разработчики: ' + developerNames.join(', ') : 'Разработчиков пока нет.';
+  team.append(heading, lead, members);
+  return team;
+}
+
+const memberName = member => member.firstName + ' ' + member.lastName;
+
 export function mountProjects(root, projects, user, createdProject) {
   const view = cloneTemplate('projects-template');
   view.querySelector('[data-register-project]').hidden = !user.canRegisterSoftware;
@@ -15,27 +29,17 @@ export function mountProjects(root, projects, user, createdProject) {
     description.textContent = project.description;
     description.hidden = !project.description;
     const manager = project.manager;
-    const managerName = manager ? manager.firstName + ' ' + manager.lastName : getUser(project.managerId).name;
+    const managerName = manager ? memberName(manager) : getUser(project.managerId).name;
     card.querySelector('[data-project-manager]').textContent = 'Руководитель: ' + managerName;
     card.querySelector('[data-project-tickets]').href = '#project/' + encodeURIComponent(project.id);
     const teamList = card.querySelector('.project-teams');
-    if (project.teamIds) {
-      for (const id of project.teamIds) {
-        const entry = document.createElement('p');
-        entry.textContent = id;
-        teamList.append(entry);
+    if (project.teams) {
+      for (const team of project.teams) {
+        teamList.append(renderTeam(team.name, memberName(team.lead), team.developers.map(memberName)));
       }
     } else {
       for (const [id, name] of Object.entries(getProjectTeams(project.id))) {
-        const team = document.createElement('section');
-        const heading = document.createElement('h4');
-        const lead = document.createElement('p');
-        const members = document.createElement('p');
-        heading.textContent = name;
-        lead.textContent = 'Тимлид: ' + getUser('lead-' + id).name;
-        members.textContent = 'Разработчики: ' + Object.keys(getTeamDevelopers(id)).map(getDeveloperName).join(', ');
-        team.append(heading, lead, members);
-        teamList.append(team);
+        teamList.append(renderTeam(name, getUser('lead-' + id).name, Object.keys(getTeamDevelopers(id)).map(getDeveloperName)));
       }
     }
     if (!teamList.childElementCount) teamList.textContent = 'Команды пока не назначены.';

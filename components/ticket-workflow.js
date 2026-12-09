@@ -38,10 +38,11 @@ async function saveDemoAction(name, ticket, data, user, attachmentFile) {
 export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
   teamNameFor = id => teams[id],
   developerNameFor = getDeveloperName,
-  developers = getTeamDevelopers(initialTicket.teamId),
+  developerOptionsFor = ticket => Object.fromEntries(
+    Object.keys(getTeamDevelopers(ticket.teamId)).map(id => [id, getDeveloperName(id)])),
+  multipleAssignees = false,
   actionsFor = ticket => getWorkflowActions(ticket, user),
   save = (name, ticket, data, file) => saveDemoAction(name, ticket, data, user, file),
-  allowAttachments = true,
   showTeam = user.role !== 'tester',
   timeZone,
 } = {}) {
@@ -60,16 +61,38 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
   const saveError = form.querySelector('[data-save-error]');
   const status = panel.querySelector('[data-workflow-status]');
   const developerField = form.elements.namedItem('developerId');
+  const choices = form.querySelector('[data-assignee-choices]');
   const noteField = form.elements.namedItem('note');
   const attachmentArea = form.querySelector('[data-review-attachment]');
-  const attachmentPicker = allowAttachments ? mountAttachmentPicker(attachmentArea, {
+  const attachmentPicker = mountAttachmentPicker(attachmentArea, {
     errorId: 'review-attachment-error',
-  }) : null;
-  attachmentArea.hidden = !allowAttachments;
+  });
+  developerField.disabled = developerField.closest('label').hidden = multipleAssignees;
+  choices.hidden = form.querySelector('[data-assignee-legend]').hidden = !multipleAssignees;
 
   heading.textContent = headings[user.role];
   dialog.querySelector('[data-dialog-ticket]').textContent = `${ticket.number} · ${ticket.title}`;
-  fillSelect(developerField, Object.fromEntries(Object.keys(developers).map(id => [id, developerNameFor(id)])));
+
+  function prepareAssignment() {
+    const options = developerOptionsFor(ticket);
+    const selected = (ticket.assignees ?? []).map(member => member.id ?? member);
+    if (!multipleAssignees) {
+      developerField.replaceChildren(new Option('Выберите разработчика', ''));
+      fillSelect(developerField, options, selected[0] ?? '');
+      return;
+    }
+    choices.replaceChildren(...Object.entries(options).map(([id, name]) => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'developerIds';
+      input.value = id;
+      input.checked = selected.includes(id);
+      input.setAttribute('aria-describedby', 'workflow-developer-error');
+      label.append(input, document.createTextNode(name));
+      return label;
+    }));
+  }
 
   function render() {
     const { canAssign, canHandoff, canReportProblem, canReview, canReportProgress, needsAssignees } = actionsFor(ticket);
@@ -104,14 +127,21 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
       note.textContent = outcome.note;
       if (outcome.attachment) note.append(renderAttachment(outcome.attachment));
     }
+    for (const file of ticket.reviewAttachments ?? []) note.append(renderAttachment(file));
 
     triggers.assign.hidden = !canAssign;
-    triggers.assign.textContent = assignees.length ? 'Изменить исполнителя' : 'Назначить разработчика';
+    triggers.assign.textContent = multipleAssignees
+      ? assignees.length ? 'Изменить исполнителей' : 'Назначить исполнителей'
+      : assignees.length ? 'Изменить исполнителя' : 'Назначить разработчика';
     triggers.handoff.hidden = !canHandoff;
     triggers.delay.hidden = triggers.fail.hidden = !canReportProblem;
     triggers.report.hidden = triggers.blocker.hidden = !canReportProgress;
     triggers.close.hidden = triggers.rework.hidden = !canReview;
-    panel.querySelector('[data-handoff-prerequisite]').hidden = !needsAssignees;
+    const prerequisite = panel.querySelector('[data-handoff-prerequisite]');
+    prerequisite.hidden = !needsAssignees;
+    if (needsAssignees) prerequisite.textContent = canAssign
+      ? 'Для передачи на проверку сначала назначьте исполнителей.'
+      : 'В ответственной команде пока нет разработчиков.';
   }
 
   for (const [name, trigger] of Object.entries(triggers)) {
@@ -132,9 +162,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
       dialog.querySelector('[data-extension-hint]').hidden = name !== 'delay';
       proposedDate.min = today(timeZone);
       dialog.querySelector('[data-workflow-reason-label]').textContent = label ?? 'Причина *';
-      const activeFields = form.querySelectorAll('select:enabled, textarea:enabled, input:enabled');
-      for (const field of activeFields) setFieldError(field, '');
-      if (name === 'assign') developerField.value = ticket.assignees?.[0] ?? '';
+      if (name === 'assign') prepareAssignment();
       if (actionSection === 'review') {
         const context = dialog.querySelector('[data-review-context]');
         context.hidden = !ticket.currentReview?.version;
@@ -143,10 +171,12 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
         noteField.required = needsNote;
         dialog.querySelector('[data-note-label]').textContent = needsNote
           ? 'Замечания по проверке *' : 'Комментарий к проверке';
-        attachmentPicker?.update();
+        attachmentPicker.update();
       }
+      const activeFields = form.querySelectorAll('select:enabled, textarea:enabled, input:enabled');
+      for (const field of activeFields) setFieldError(field, '');
       dialog.showModal();
-      activeFields[0].focus();
+      activeFields[0]?.focus();
     });
   }
 
@@ -155,18 +185,28 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
     if (submit.disabled) event.preventDefault();
   });
   form.addEventListener('input', event => {
-    if (event.target !== attachmentPicker?.input) setFieldError(event.target, '');
+    if (event.target !== attachmentPicker.input) setFieldError(event.target, '');
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (submit.disabled) return;
     saveError.hidden = true;
-    const data = Object.fromEntries(new FormData(form));
+    const fields = new FormData(form);
+    const data = Object.fromEntries(fields);
     const { section, outcome, success } = actions[action];
+    if (section === 'assign' && multipleAssignees) {
+      data.developerIds = fields.getAll('developerIds');
+      if (!data.developerIds.length) {
+        const first = choices.querySelector('input');
+        setFieldError(first, 'Выберите хотя бы одного исполнителя.');
+        first.focus();
+        return;
+      }
+    }
     let errors = {};
     if (section === 'handoff') errors = getHandoffErrors(data);
     if (section === 'problem') errors = getProblemErrors({ ...data, outcome }, ticket.deadline, timeZone);
-    if (section === 'assign' && !Object.hasOwn(developers, data.developerId)) {
+    if (section === 'assign' && !multipleAssignees && !Object.hasOwn(developerOptionsFor(ticket), data.developerId)) {
       errors.developerId = 'Выберите разработчика команды.';
     }
     if (noteField.required && section === 'review' && !data.note.trim()) {
@@ -178,13 +218,13 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
       form.elements.namedItem(invalid[0][0]).focus();
       return;
     }
-    if (section === 'review' && attachmentPicker && !attachmentPicker.update()) {
+    if (section === 'review' && !attachmentPicker.update()) {
       attachmentPicker.input.focus();
       return;
     }
 
     const activeSection = sections.find(section => !section.hidden);
-    const attachmentFile = attachmentPicker?.input.files[0];
+    const attachmentFile = attachmentPicker.input.files[0];
     activeSection.disabled = cancel.disabled = submit.disabled = true;
     let updated;
     try {
@@ -205,7 +245,7 @@ export function mountTicketWorkflow(panel, initialTicket, user, onUpdate, {
         render();
         onUpdate(updated);
       }
-      status.textContent = success;
+      status.textContent = section === 'assign' && multipleAssignees ? 'Исполнители сохранены.' : success;
       if (opener.hidden) heading.focus({ preventScroll: true });
     }
   });

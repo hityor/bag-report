@@ -1,4 +1,5 @@
 import { mountBackLink } from '../components/back-link.js';
+import { createAttachmentSubmit } from '../data/attachment-api.js';
 import { cloneTemplate, fillSelect, ticketHref } from '../ui.js';
 import { mountNewTicket } from './new-ticket.js';
 import { mountServerNotifications } from './notifications.js';
@@ -35,6 +36,10 @@ export function startWorkspace(root, user, request, updateAccount) {
       link.classList.toggle('active', active);
       link.ariaCurrent = active ? 'page' : null;
     }
+  }
+
+  function loadTeams(project) {
+    return project?.teamIds.length ? request('/software/' + encodeURIComponent(project.id) + '/teams') : [];
   }
 
   async function render() {
@@ -87,29 +92,35 @@ export function startWorkspace(root, user, request, updateAccount) {
           save: ({ name, description, timeZone }) => request('/software', { method: 'POST', body: { name, description, timeZone } }),
         });
       } else if (path === 'projects' || path === 'projects/new' || (!project && !path.startsWith('ticket/'))) {
+        const withTeams = await Promise.all(projects.map(async item => ({ ...item, teams: await loadTeams(item) })));
+        if (current !== revision) return;
         updateNav('projects');
-        mountProjects(root, projects, user, createdProject);
+        mountProjects(root, withTeams, user, createdProject);
         createdProject = undefined;
         return;
       } else if (path.startsWith('ticket/')) {
         const ticket = await request('/tickets/' + encodeURIComponent(path.slice(7)));
         if (current !== revision) return;
+        const ticketProject = projects.find(item => item.id === ticket.softwareId);
+        const teams = await loadTeams(ticketProject);
+        if (current !== revision) return;
         selectProject(ticket.softwareId);
-        mountServerTicket(root, ticket, projects.find(item => item.id === ticket.softwareId), {
-          created: ticket.id === createdTicketId, user, request, target: new URLSearchParams(query), reload: render,
+        mountServerTicket(root, ticket, ticketProject, {
+          teams, created: ticket.id === createdTicketId, user, request, target: new URLSearchParams(query), reload: render,
         });
         createdTicketId = undefined;
       } else if (path === 'new' && user.roles.includes('Tester')) {
+        const submitWithAttachment = createAttachmentSubmit(request);
         changeFormProject = mountNewTicket(root, projectId, {
-          projects: names, allowAttachments: false,
+          projects: names, readFile: file => file,
           onProjectChange(id) {
             selectProject(id);
             root.querySelector('.back-link').href = '#project/' + id;
           },
-          save({ softwareId, title, description, expectedResult, actualResult, reproductionSteps, priority }) {
-            return request('/tickets', { method: 'POST', body: {
-              softwareId, title, details: { description, expectedResult, actualResult, reproductionSteps, priority },
-            } });
+          save({ softwareId, title, attachment, ...details }) {
+            return submitWithAttachment(softwareId, attachment, attachments => request('/tickets', {
+              method: 'POST', body: { softwareId, title, details: { ...details, attachments } },
+            }));
           },
           onCreated(ticket) {
             createdTicketId = ticket.id;
@@ -120,7 +131,9 @@ export function startWorkspace(root, user, request, updateAccount) {
         if (path !== '' && path !== 'project/' + projectId) {
           history.replaceState(history.state, '', '#project/' + projectId);
         }
-        mountProjectTickets(root, project, user, request);
+        const teams = await loadTeams(project);
+        if (current !== revision) return;
+        mountProjectTickets(root, project, teams, user, request);
         return;
       }
       mountBackLink(root, projectId);

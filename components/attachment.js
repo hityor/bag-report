@@ -11,7 +11,8 @@ function attachmentLabel(attachment) {
 function validationMessage(file) {
   if (!file) return '';
   if (!permittedExtensions.test(file.name)) return 'Допустимы изображения и текстовые логи.';
-  if (file.size > maxSize) return 'Выберите файл до 1 МБ.';
+  if (!file.size) return 'Выберите непустой файл.';
+  if (file.size > maxSize) return 'Выберите файл до 1 МиБ.';
   return '';
 }
 
@@ -50,7 +51,10 @@ export function mountAttachmentPicker(container, { inlinePreview = false, errorI
     update();
     input.focus();
   });
-  return { input, update };
+  return {
+    input, update,
+    setBusy(busy) { input.disabled = remove.disabled = busy; },
+  };
 }
 
 export function readAttachment(file) {
@@ -70,11 +74,15 @@ export function readAttachment(file) {
 
 export function renderAttachment(attachment) {
   const link = cloneTemplate('attachment-template').firstElementChild;
-  link.querySelector('[data-attachment-label]').textContent = attachmentLabel(attachment);
-  if (attachment.dataUrl?.startsWith('data:')) {
+  const name = attachment.fileName ?? attachment.name;
+  const size = attachment.sizeBytes ?? attachment.size;
+  link.querySelector('[data-attachment-label]').textContent = attachmentLabel({ name, size });
+  const serverPath = /^attachments\/[0-9a-f]{32}$/.test(attachment.uri) ? '/api/' + attachment.uri : undefined;
+  const href = serverPath ?? (attachment.dataUrl?.startsWith('data:') ? attachment.dataUrl : undefined);
+  if (href) {
     link.classList.add('attachment-link');
-    link.href = attachment.dataUrl;
-    link.download = attachment.name;
+    link.href = href;
+    link.download = name;
   }
   return link;
 }

@@ -13,19 +13,19 @@ const requiredMessages = {
 };
 
 export function mountNewTicket(root, projectId, {
-  projects, save, onCreated, onProjectChange, allowAttachments = true,
+  projects, save, onCreated, onProjectChange, readFile = readAttachment,
 }) {
   const view = cloneTemplate('new-ticket-template');
   const form = view.querySelector('form');
   const button = form.querySelector('[type="submit"]');
   const formError = form.querySelector('.form-error');
   const materials = form.querySelector('.materials');
-  materials.hidden = !allowAttachments;
-  const attachmentPicker = allowAttachments ? mountAttachmentPicker(materials, { inlinePreview: true }) : null;
+  const attachmentPicker = mountAttachmentPicker(materials, { inlinePreview: true });
 
   const subtitle = view.querySelector('.page-heading p');
   const project = form.elements.namedItem('softwareId');
   function changeProject(id) {
+    if (button.disabled) id = project.value;
     project.value = id;
     subtitle.textContent = projects[id] + ' · Веб-приложение';
     onProjectChange(id);
@@ -56,16 +56,18 @@ export function mountNewTicket(root, projectId, {
       if (!values[name]) firstInvalid ??= field;
     }
 
-    if (attachmentPicker && !attachmentPicker.update()) firstInvalid ??= attachmentPicker.input;
+    if (!attachmentPicker.update()) firstInvalid ??= attachmentPicker.input;
     if (firstInvalid) {
       firstInvalid.focus();
       return;
     }
 
     button.disabled = true;
+    project.disabled = true;
+    attachmentPicker.setBusy(true);
     let ticket;
     try {
-      const attachment = attachmentPicker && await readAttachment(attachmentPicker.input.files[0]);
+      const attachment = await readFile(attachmentPicker.input.files[0]);
       const { steps, ...details } = values;
       const reproductionSteps = steps.split(/\r?\n/).map(step => step.trim()).filter(Boolean);
       ticket = await save({ ...details, reproductionSteps, attachment });
@@ -74,6 +76,8 @@ export function mountNewTicket(root, projectId, {
         ? 'Не удалось сохранить тикет. Проверьте размер файла и место в браузере.' : cause.message;
       formError.hidden = false;
       button.disabled = false;
+      project.disabled = false;
+      attachmentPicker.setBusy(false);
       return;
     }
 

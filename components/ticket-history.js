@@ -51,6 +51,7 @@ function renderEvent(event, [title, description]) {
   item.querySelector('[data-event-title]').textContent = event.actorName ? title + ' · ' + event.actorName : title;
   item.querySelector('[data-event-description]').textContent = description;
   if (event.attachment) item.append(renderAttachment(event.attachment));
+  for (const file of event.attachments ?? []) item.append(renderAttachment(file));
   return item;
 }
 
@@ -63,11 +64,11 @@ export function renderTicketHistory(panel, ticket) {
   panel.querySelector('[data-history-events]').replaceChildren(items);
 }
 
-function describeServerEvent({ type, changes }) {
+function describeServerEvent({ type, changes }, names, teamNameFor) {
   switch (type) {
-    case 'TEAM_ASSIGNED': return [changes.previousTeamId ? 'Сменена команда' : 'Назначена команда', ''];
+    case 'TEAM_ASSIGNED': return [changes.previousTeamId ? 'Сменена команда' : 'Назначена команда', teamNameFor(changes.teamId)];
     case 'DEADLINE_SET': return ['Установлен дедлайн', formatDeadline(changes.deadline)];
-    case 'DEVELOPER_ASSIGNED': return ['Назначены исполнители', ''];
+    case 'DEVELOPER_ASSIGNED': return ['Назначены исполнители', (changes.developerIds ?? []).map(id => names.get(id)).filter(Boolean).join(', ')];
     case 'HANDED_OFF': return ['Передано на проверку', 'Версия ' + changes.ReleaseVersion];
     case 'REVIEW_RECORDED': return [
       changes.passed ? 'Баг закрыт' : 'Возвращено на доработку', changes.details ?? '',
@@ -76,8 +77,9 @@ function describeServerEvent({ type, changes }) {
   }
 }
 
-export function renderServerTicketHistory(panel, events, people) {
+export function renderServerTicketHistory(panel, { events, reports }, people, teamNameFor) {
   const names = new Map(people.map(person => [person.id, person.firstName + ' ' + person.lastName]));
+  const checks = new Map(reports.map(report => [report.verification?.id, report.verification]));
   const history = panel.querySelector('[data-history-events]');
   if (!events.length) {
     history.textContent = 'Изменений пока нет.';
@@ -85,5 +87,6 @@ export function renderServerTicketHistory(panel, events, people) {
   }
   history.replaceChildren(...events.map(event => renderEvent({
     id: event.id, createdAt: event.occurredAt, actorName: names.get(event.actorId),
-  }, describeServerEvent(event))));
+    attachments: checks.get(event.changes.verificationId)?.attachments,
+  }, describeServerEvent(event, names, teamNameFor))));
 }

@@ -1,4 +1,5 @@
 import { reporter } from '../data/demo-data.js';
+import { createAttachmentSubmit } from '../data/attachment-api.js';
 import { getUser } from '../data/session.js';
 import { addComment, commentRecipients, getTicket, listComments } from '../data/ticket-store.js';
 import { cloneTemplate } from '../ui.js';
@@ -16,12 +17,7 @@ function renderComment(comment, userId, onReply) {
   item.querySelector('.comment-meta').textContent = [author, comment.authorRole, time].filter(Boolean).join(' · ');
   item.querySelector('.multiline').textContent = comment.text;
   if (comment.attachment) item.append(renderAttachment(comment.attachment));
-  for (const file of comment.attachments ?? []) {
-    const name = document.createElement('p');
-    name.className = 'plan-caption';
-    name.textContent = file.fileName;
-    item.append(name);
-  }
+  for (const file of comment.attachments ?? []) item.append(renderAttachment(file));
   if (comment.authorId && comment.authorId !== userId) {
     const reply = item.querySelector('[data-reply]');
     reply.hidden = false;
@@ -30,7 +26,7 @@ function renderComment(comment, userId, onReply) {
   return item;
 }
 
-function discussionForm(panel, userId, { save, allowAttachments, noRecipient }) {
+function discussionForm(panel, userId, save) {
   const commentsPanel = panel.querySelector('[data-discussion-comments]');
   const historyPanel = panel.querySelector('[data-discussion-history]');
   const tabs = panel.querySelectorAll('[data-panel]');
@@ -43,8 +39,7 @@ function discussionForm(panel, userId, { save, allowAttachments, noRecipient }) 
   const button = form.querySelector('[type="submit"]');
   const formError = form.querySelector('.form-error');
   const attachmentArea = form.querySelector('.comment-attachment');
-  const attachmentPicker = allowAttachments ? mountAttachmentPicker(attachmentArea) : null;
-  attachmentArea.hidden = !allowAttachments;
+  const attachmentPicker = mountAttachmentPicker(attachmentArea);
   let replyToId;
 
   function render(items) {
@@ -53,7 +48,7 @@ function discussionForm(panel, userId, { save, allowAttachments, noRecipient }) 
 
   function setRecipients(options) {
     const selected = recipient.value;
-    recipient.replaceChildren(new Option(noRecipient ?? 'Без уведомления', ''), ...options);
+    recipient.replaceChildren(new Option('Без уведомления', ''), ...options);
     if (options.some(option => option.value === selected)) recipient.value = selected;
     recipientField.hidden = Boolean(replyToId) || recipient.options.length === 1;
   }
@@ -100,7 +95,7 @@ function discussionForm(panel, userId, { save, allowAttachments, noRecipient }) 
       input.reportValidity();
       return;
     }
-    if (attachmentPicker && !attachmentPicker.update()) {
+    if (!attachmentPicker.update()) {
       attachmentPicker.input.focus();
       return;
     }
@@ -108,24 +103,25 @@ function discussionForm(panel, userId, { save, allowAttachments, noRecipient }) 
     button.disabled = true;
     input.readOnly = true;
     recipient.disabled = true;
+    attachmentPicker.setBusy(true);
     const draft = { text, recipientId: replyToId ? undefined : recipient.value, replyToId };
     try {
-      const attachment = attachmentPicker ? await readAttachment(attachmentPicker.input.files[0]) : undefined;
-      const items = await save({ ...draft, attachment });
+      const items = await save(draft, attachmentPicker.input.files[0]);
       if (!form.isConnected) return;
       render(items);
       form.reset();
       clearReply();
-      attachmentPicker?.update();
+      attachmentPicker.update();
       if (!commentsPanel.hidden) input.focus();
     } catch (error) {
-      formError.textContent = allowAttachments && error instanceof DOMException
-        ? 'Не удалось сохранить комментарий. Проверьте размер файла и место в браузере.' : error.message;
+      formError.textContent = error instanceof DOMException
+        ? 'Не удалось сохранить комментарий или прочитать файл.' : error.message;
       formError.hidden = false;
     } finally {
       button.disabled = false;
       input.readOnly = false;
       recipient.disabled = false;
+      attachmentPicker.setBusy(false);
     }
   });
 
@@ -139,17 +135,15 @@ export function mountDiscussion(panel, ticket, user) {
     authorRole: comment.authorRole ?? 'тестировщик',
     recipientName: getUser(comment.recipientId)?.name,
   }));
-  const { render, setRecipients } = discussionForm(panel, user.accountId, {
-    allowAttachments: true,
-    save(draft) {
-      try {
-        addComment(ticket.number, draft, user);
-      } catch (error) {
-        updateRecipients(getTicket(ticket.number) ?? ticket);
-        throw error;
-      }
-      return readComments();
-    },
+  const { render, setRecipients } = discussionForm(panel, user.accountId, async (draft, file) => {
+    try {
+      const attachment = await readAttachment(file);
+      addComment(ticket.number, { ...draft, attachment }, user);
+    } catch (error) {
+      updateRecipients(getTicket(ticket.number) ?? ticket);
+      throw error;
+    }
+    return readComments();
   });
 
   function updateRecipients(updated) {
@@ -168,6 +162,7 @@ export function mountServerDiscussion(panel, ticket, user, request, people, high
   const loading = panel.querySelector('[data-comments-status]');
   const error = panel.querySelector('[data-comments-error]');
   const retry = panel.querySelector('[data-comments-retry]');
+  const submitWithAttachment = createAttachmentSubmit(request);
   let members;
   let comments = new Map();
 
@@ -184,17 +179,13 @@ export function mountServerDiscussion(panel, ticket, user, request, people, high
     }));
   }
 
-  const { form, render, setRecipients } = discussionForm(panel, user.employeeId, {
-    noRecipient: 'Без адресата',
-    async save({ text, recipientId, replyToId }) {
-      const comment = await request(path, {
-        method: 'POST', body: { body: text, recipientId: recipientId || null, replyToId },
-      });
-      comments.set(comment.id, comment);
-      return present();
-    },
+  const { form, render, setRecipients } = discussionForm(panel, user.employeeId, async ({ text, recipientId, replyToId }, file) => {
+    const comment = await submitWithAttachment(ticket.softwareId, file, attachments => request(path, {
+      method: 'POST', body: { body: text, recipientId: recipientId || null, replyToId, attachments },
+    }));
+    comments.set(comment.id, comment);
+    return present();
   });
-  panel.querySelector('[data-recipient-label]').textContent = 'Кому';
   function updatePeople(updated) {
     members = new Map(updated.map(person => [person.id, person.firstName + ' ' + person.lastName]));
     setRecipients([...members].filter(([id]) => id !== user.employeeId).map(([id, name]) => new Option(name, id)));

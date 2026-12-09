@@ -4,7 +4,7 @@ import { renderTicketRow } from './ticket-list.js';
 
 const pageSize = 5;
 
-export function mountProjectTickets(root, project, user, request) {
+export function mountProjectTickets(root, project, teams, user, request) {
   const view = cloneTemplate('ticket-list-template');
   const form = view.querySelector('.filters');
   const previous = view.querySelector('#previous-page');
@@ -15,7 +15,7 @@ export function mountProjectTickets(root, project, user, request) {
   const noResults = view.querySelector('#no-results');
   const noTickets = view.querySelector('#no-tickets');
   const retry = view.querySelector('[data-list-retry]');
-  const teamNames = Object.fromEntries(project.teamIds.map(id => [id, id]));
+  const teamNames = Object.fromEntries(teams.map(team => [team.id, team.name]));
   let page = 1;
   let nextRows;
   let revision = 0;
@@ -28,7 +28,7 @@ export function mountProjectTickets(root, project, user, request) {
   fillSelect(form.elements.status, statuses);
   fillSelect(form.elements.priority, priorities);
   fillSelect(form.elements.teamId, teamNames);
-  form.elements.teamId.closest('label').hidden = !project.teamIds.length;
+  form.elements.teamId.closest('label').hidden = !teams.length;
 
   function load(wanted = 1, cachedRows, delay = 0) {
     const current = ++revision;

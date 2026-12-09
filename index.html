@@ -330,7 +330,7 @@
             <button class="button button--secondary" type="button" data-comments-retry hidden>Повторить</button>
             <div class="comments"></div>
             <form class="comment-form">
-              <label><span data-recipient-label>Уведомить</span>
+              <label>Уведомить
                 <select name="recipientId"><option value="">Без уведомления</option></select>
               </label>
               <div class="comment-reply" hidden>
@@ -394,12 +394,14 @@
           <p class="plan-caption" data-dialog-ticket></p>
           <form novalidate>
             <fieldset class="workflow-fields" data-workflow-fields="assign" hidden disabled>
-              <label>Разработчик команды *
+              <legend data-assignee-legend hidden>Разработчики команды</legend>
+              <label data-single-assignee>Разработчик команды *
                 <select name="developerId" required aria-describedby="workflow-developer-error">
                   <option value="">Выберите разработчика</option>
                 </select>
-                <span class="field-error" id="workflow-developer-error" hidden></span>
               </label>
+              <div class="assignee-choices" data-assignee-choices hidden></div>
+              <span class="field-error" id="workflow-developer-error" hidden></span>
             </fieldset>
             <fieldset class="workflow-fields" data-workflow-fields="handoff" hidden disabled>
               <label>Версия ПО *
