@@ -72,6 +72,12 @@ h3 { font-size: 14px; font-weight: 650; }
 .demo-role #demo-role { min-height: 38px; padding: 6px 8px; color: var(--text); font-size: 12px; }
 
 .workspace { min-width: 0; }
+.session-page { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
+.session-page .workspace { width: min(100%, 480px); }
+.session-page .sidebar, .session-page .topbar { display: none; }
+.session-card { display: grid; gap: 16px; padding: 24px; }
+.logout { margin-top: 12px; color: var(--text); }
+.logout-error { margin-top: 8px; color: #fecaca; }
 .topbar {
   min-height: 72px;
   display: flex;
@@ -383,3 +389,12 @@ textarea { display: block; height: 80px; min-height: 80px; resize: vertical; }
   .form-columns, .form-columns--materials { grid-template-columns: minmax(0, 1fr); }
   .ticket-form { padding: 16px; }
 }
+
+.login-page { padding: 24px 16px; }
+.login-page .session-card { gap: 20px; padding: clamp(24px, 5vw, 40px); }
+.password-field { position: relative; margin-top: 5px; }
+.password-field input { padding-right: 88px; }
+.password-field button { position: absolute; inset: 0 12px 0 auto; font-size: 12px; }
+.preview-link { justify-self: center; color: var(--accent); }
+.preview-link:hover, .demo-login:hover { text-decoration: underline; }
+.demo-login { margin-top: 12px; color: #c7d2fe; }

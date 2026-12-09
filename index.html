@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#152238">
-  <title>Тикеты · Баг-трекер</title>
+  <title>Баг-трекер</title>
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./main.js"></script>
 </head>
-<body>
+<body class="session-page">
   <aside class="sidebar">
     <a class="brand" href="#">Баг-трекер</a>
     <nav class="sidebar-nav" aria-label="Рабочее пространство">
@@ -18,6 +18,9 @@
       <a class="nav-item" href="#notifications"><span class="icon icon-bell" aria-hidden="true"></span>Уведомления</a>
     </nav>
     <a class="account" href="#profile"><small>Профиль</small><span data-account-name></span><small data-account-role></small></a>
+    <a class="demo-login" href="./login.html" hidden>Вход в рабочий аккаунт</a>
+    <button class="button button--secondary logout" type="button" hidden>Выйти</button>
+    <p class="logout-error" role="alert" hidden></p>
     <label class="demo-role" hidden>Демороль
       <select id="demo-role"></select>
     </label>
@@ -26,8 +29,26 @@
     <header class="topbar">
       <select id="current-project" aria-label="Текущий проект"></select>
     </header>
-    <main id="app"></main>
+    <main id="app"><p role="status">Загрузка…</p></main>
   </div>
+
+  <template id="session-error-template">
+    <section class="panel session-card">
+      <h1>Не удалось загрузить профиль</h1>
+      <p role="alert"></p>
+      <button class="button button--secondary" type="button">Повторить</button>
+      <a href="./login.html">Перейти ко входу</a>
+    </section>
+  </template>
+
+  <template id="workspace-error-template">
+    <section class="panel session-card">
+      <h1>Не удалось открыть страницу</h1>
+      <p role="alert"></p>
+      <button class="button button--secondary" type="button">Повторить</button>
+      <a href="#projects">К проектам</a>
+    </section>
+  </template>
 
   <template id="back-link-template">
     <a class="back-link"><span aria-hidden="true">←</span><span data-back-label></span></a>
@@ -139,6 +160,7 @@
       </label>
       <label>Описание <textarea name="description"></textarea></label>
       <label>Руководитель <input name="manager" readonly></label>
+      <label hidden>Часовой пояс <input name="timeZone" placeholder="Asia/Krasnoyarsk" disabled></label>
       <p class="plan-caption">Создатель становится руководителем ПО. Участники и команды задаются при настройке проекта.</p>
       <p class="field-error" role="alert" data-save-error hidden></p>
       <div class="form-actions">
@@ -196,6 +218,7 @@
       </div>
       <footer class="list-footer">
         <span id="result-count" role="status"></span>
+        <button class="button button--secondary" type="button" data-list-retry hidden>Повторить</button>
         <div class="pagination">
           <button class="button button--secondary" id="previous-page" type="button">Назад</button>
           <button class="button button--secondary" id="next-page" type="button">Далее</button>

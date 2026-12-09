@@ -11,10 +11,10 @@ const deadlineFormat = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Krasnoyarsk',
 });
 
-function renderRow(ticket) {
+export function renderTicketRow(ticket, teamNames) {
   const row = cloneTemplate('ticket-row-template').firstElementChild;
   const link = row.querySelector('a');
-  link.href = ticketHref(ticket.number);
+  link.href = ticketHref(ticket.id ?? ticket.number);
   link.textContent = ticket.number + '\u00a0 ' + ticket.title;
   if (ticket.fixOrder) {
     const rankLabel = row.querySelector('[data-fix-rank]');
@@ -23,7 +23,7 @@ function renderRow(ticket) {
   }
 
   fillTicketBadges(row, ticket);
-  row.querySelector('[data-team]').textContent = teams[ticket.teamId] ?? 'Не назначена';
+  row.querySelector('[data-team]').textContent = ticket.teamId ? (teamNames[ticket.teamId] ?? ticket.teamId) : 'Не назначена';
   row.querySelector('[data-deadline]').textContent = ticket.deadline
     ? deadlineFormat.format(new Date(ticket.deadline)).replaceAll('.', '').replace(/ г$/, '')
     : '—';
@@ -89,7 +89,7 @@ export function createTicketList() {
       totalTickets.textContent = total + ' ' + ticketNouns[plural.select(total)];
       unassignedTickets.textContent = unassigned + ' без команды';
       readyTickets.textContent = ready + (plural.select(ready) === 'one' ? ' готов' : ' готовы') + ' к проверке';
-      rows.replaceChildren(...visible.map(renderRow));
+      rows.replaceChildren(...visible.map(ticket => renderTicketRow(ticket, teams)));
       empty.hidden = tickets.length > 0;
       noTickets.hidden = total > 0;
       noResults.hidden = total === 0;

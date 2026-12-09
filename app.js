@@ -1,7 +1,8 @@
 import { listProjects, projectOptions } from './data/project-store.js';
 import { mountBackLink } from './components/back-link.js';
-import { getCurrentUser, getDemoRole, getDemoRoleOptions } from './data/session.js';
-import { getTicket } from './data/ticket-store.js';
+import { getProjectTeams } from './data/demo-data.js';
+import { getCurrentUser, getDemoRole, getDemoRoleOptions, getUser, saveCurrentProfile } from './data/session.js';
+import { createTicket, getTicket } from './data/ticket-store.js';
 import { mountNewTicket } from './screens/new-ticket.js';
 import { mountNotifications } from './screens/notifications.js';
 import { mountProfile } from './screens/profile.js';
@@ -124,14 +125,20 @@ function renderScreen() {
     return;
   }
   if (profileActive) {
-    mountProfile(app, projectId, currentUser, updateAccount);
+    const team = getProjectTeams(projectId)[currentUser.teamId];
+    mountProfile(app, currentUser, {
+      projectName: options[projectId], team,
+      leadName: team && getUser('lead-' + currentUser.teamId).name,
+      save: saveCurrentProfile, onSaved: updateAccount,
+    });
     return;
   }
 
   if (path === 'new') {
     if (canCreateTicket) {
       updateTicketFormProject = mountNewTicket(app, projectId, {
-        user: currentUser,
+        projects: options,
+        save: draft => createTicket({ ...draft, reporterName: currentUser.name, reporterId: currentUser.accountId }),
         onCreated: onTicketCreated,
         onProjectChange(id) {
           rememberProject(id);

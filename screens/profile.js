@@ -1,24 +1,22 @@
-import { getProjectTeams } from '../data/demo-data.js';
-import { projectOptions } from '../data/project-store.js';
-import { getUser, saveCurrentProfile } from '../data/session.js';
-import { cloneTemplate, projectSubtitle, setFieldError } from '../ui.js';
+import { cloneTemplate, setFieldError } from '../ui.js';
 
-export function mountProfile(root, projectId, user, onSaved) {
+export function mountProfile(root, user, { projectName, team, leadName, save, onSaved }) {
   const view = cloneTemplate('profile-template');
   const form = view.querySelector('form');
   const fields = Array.from(form.querySelectorAll('input'));
   const status = view.querySelector('[data-profile-status]');
   const saveError = form.querySelector('[data-save-error]');
-  const team = getProjectTeams(projectId)[user.teamId];
   const lead = view.querySelector('[data-profile-lead]');
 
   document.title = 'Профиль · Баг-трекер';
-  view.querySelector('.page-heading p').textContent = projectSubtitle(projectId);
-  view.querySelector('[data-profile-role-label]').textContent = 'Роль в ' + projectOptions()[projectId];
+  const subtitle = view.querySelector('.page-heading p');
+  if (projectName) subtitle.textContent = projectName + ' · Веб-приложение';
+  else subtitle.hidden = true;
+  view.querySelector('[data-profile-role-label]').textContent = projectName ? 'Роль в ' + projectName : 'Роль';
   view.querySelector('[data-profile-role]').textContent = user.roleLabel;
   view.querySelector('[data-profile-team]').textContent = team ?? 'Команда не назначена';
-  view.querySelector('[data-profile-lead-row]').hidden = !team;
-  if (team) lead.textContent = getUser('lead-' + user.teamId).name;
+  view.querySelector('[data-profile-lead-row]').hidden = !leadName;
+  if (leadName) lead.textContent = leadName;
   for (const field of fields) field.defaultValue = user[field.name];
 
   form.addEventListener('reset', () => {
@@ -31,8 +29,9 @@ export function mountProfile(root, projectId, user, onSaved) {
     status.textContent = '';
     saveError.hidden = true;
   });
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (form.querySelector('[type="submit"]').disabled) return;
     status.textContent = '';
     saveError.hidden = true;
     const missing = { firstName: 'Введите имя.', lastName: 'Введите фамилию.', email: 'Введите электронную почту.' };
@@ -48,18 +47,21 @@ export function mountProfile(root, projectId, user, onSaved) {
       firstInvalid.focus();
       return;
     }
-    let updated;
+    const values = Object.fromEntries(new FormData(form));
+    for (const control of form.elements) control.disabled = true;
     try {
-      updated = saveCurrentProfile(Object.fromEntries(new FormData(form)));
-    } catch {
-      saveError.textContent = 'Не удалось сохранить профиль в браузере. Попробуйте ещё раз.';
+      const updated = await save(values);
+      if (!form.isConnected) return;
+      for (const field of fields) field.defaultValue = field.value = updated[field.name];
+      if (leadName && updated.role === 'lead') lead.textContent = updated.name;
+      onSaved?.(updated);
+      status.textContent = 'Личные данные сохранены.';
+    } catch (error) {
+      saveError.textContent = error instanceof DOMException ? 'Не удалось сохранить профиль в браузере.' : error.message;
       saveError.hidden = false;
-      return;
+    } finally {
+      for (const control of form.elements) control.disabled = false;
     }
-    for (const field of fields) field.defaultValue = updated[field.name];
-    if (team && updated.role === 'lead') lead.textContent = updated.name;
-    onSaved(updated);
-    status.textContent = 'Личные данные сохранены.';
   });
   root.replaceChildren(view);
 }

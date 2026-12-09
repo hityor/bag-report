@@ -1,8 +1,6 @@
 import { mountAttachmentPicker, readAttachment } from '../components/attachment.js';
 import { priorities } from '../data/demo-data.js';
-import { projectOptions } from '../data/project-store.js';
-import { createTicket } from '../data/ticket-store.js';
-import { cloneTemplate, fillSelect, projectSubtitle, setFieldError } from '../ui.js';
+import { cloneTemplate, fillSelect, setFieldError } from '../ui.js';
 
 const requiredMessages = {
   softwareId: 'Выберите проект.',
@@ -14,22 +12,26 @@ const requiredMessages = {
   priority: 'Выберите приоритет.',
 };
 
-export function mountNewTicket(root, projectId, { user, onCreated, onProjectChange }) {
+export function mountNewTicket(root, projectId, {
+  projects, save, onCreated, onProjectChange, allowAttachments = true,
+}) {
   const view = cloneTemplate('new-ticket-template');
   const form = view.querySelector('form');
   const button = form.querySelector('[type="submit"]');
   const formError = form.querySelector('.form-error');
-  const attachmentPicker = mountAttachmentPicker(form.querySelector('.materials'), { inlinePreview: true });
+  const materials = form.querySelector('.materials');
+  materials.hidden = !allowAttachments;
+  const attachmentPicker = allowAttachments ? mountAttachmentPicker(materials, { inlinePreview: true }) : null;
 
   const subtitle = view.querySelector('.page-heading p');
   const project = form.elements.namedItem('softwareId');
   function changeProject(id) {
     project.value = id;
-    subtitle.textContent = projectSubtitle(id);
+    subtitle.textContent = projects[id] + ' · Веб-приложение';
     onProjectChange(id);
   }
-  fillSelect(project, projectOptions(), projectId);
-  subtitle.textContent = projectSubtitle(projectId);
+  fillSelect(project, projects, projectId);
+  subtitle.textContent = projects[projectId] + ' · Веб-приложение';
   project.addEventListener('change', () => changeProject(project.value));
   fillSelect(form.elements.namedItem('priority'), priorities);
 
@@ -54,7 +56,7 @@ export function mountNewTicket(root, projectId, { user, onCreated, onProjectChan
       if (!values[name]) firstInvalid ??= field;
     }
 
-    if (!attachmentPicker.update()) firstInvalid ??= attachmentPicker.input;
+    if (attachmentPicker && !attachmentPicker.update()) firstInvalid ??= attachmentPicker.input;
     if (firstInvalid) {
       firstInvalid.focus();
       return;
@@ -63,12 +65,13 @@ export function mountNewTicket(root, projectId, { user, onCreated, onProjectChan
     button.disabled = true;
     let ticket;
     try {
-      const attachment = await readAttachment(attachmentPicker.input.files[0]);
+      const attachment = attachmentPicker && await readAttachment(attachmentPicker.input.files[0]);
       const { steps, ...details } = values;
       const reproductionSteps = steps.split(/\r?\n/).map(step => step.trim()).filter(Boolean);
-      ticket = createTicket({ ...details, reproductionSteps, attachment, reporterName: user.name, reporterId: user.accountId });
-    } catch {
-      formError.textContent = 'Не удалось сохранить тикет. Проверьте размер файла и место в браузере.';
+      ticket = await save({ ...details, reproductionSteps, attachment });
+    } catch (cause) {
+      formError.textContent = cause instanceof DOMException
+        ? 'Не удалось сохранить тикет. Проверьте размер файла и место в браузере.' : cause.message;
       formError.hidden = false;
       button.disabled = false;
       return;

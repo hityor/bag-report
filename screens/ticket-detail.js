@@ -8,7 +8,7 @@ import { projectOptions } from '../data/project-store.js';
 import { formatDeadline } from '../dates.js';
 import { cloneTemplate, dateTimeFormat, fillTicketBadges, projectSubtitle } from '../ui.js';
 
-export function mountTicketDetail(root, ticket, { user, showRegistration, target }) {
+export function ticketDetailView(ticket, projectName, author, showRegistration) {
   const view = cloneTemplate('ticket-detail-template');
   const article = view.querySelector('article');
   const timestamp = dateTimeFormat.format(new Date(ticket.createdAt)).replace(/ г\. в /, ', ');
@@ -16,7 +16,7 @@ export function mountTicketDetail(root, ticket, { user, showRegistration, target
   document.title = `${ticket.number} · Баг-трекер`;
   view.querySelector('h1').textContent = ticket.title;
   view.querySelector('.page-heading p').textContent =
-    `${ticket.number} · ${projectOptions()[ticket.softwareId]} · Автор: ${ticket.reporterName ?? reporter} · ${timestamp}`;
+    `${ticket.number} · ${projectName} · Автор: ${author} · ${timestamp}`;
 
   if (showRegistration) {
     view.querySelector('[data-registration]').textContent = `Баг-репорт ${ticket.number} создан.`;
@@ -34,6 +34,12 @@ export function mountTicketDetail(root, ticket, { user, showRegistration, target
   article.querySelector('ol').append(...steps);
   if (ticket.attachment) article.append(renderAttachment(ticket.attachment));
 
+  fillTicketBadges(view.querySelector('.ticket-badges'), ticket);
+  return view;
+}
+
+export function mountTicketDetail(root, ticket, { user, showRegistration, target }) {
+  const view = ticketDetailView(ticket, projectOptions()[ticket.softwareId], ticket.reporterName ?? reporter, showRegistration);
   const badges = view.querySelector('.ticket-badges');
   const workflow = view.querySelector('.ticket-workflow');
   const historyPanel = view.querySelector('[data-discussion-history]');

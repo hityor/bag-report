@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#152238">
+  <title>Вход · Баг-трекер</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./screens/login.js"></script>
+</head>
+<body class="session-page">
+  <main class="workspace login-page">
+    <form class="panel session-card" method="post">
+      <h1>Вход в баг-трекер</h1>
+      <label>Логин
+        <input name="login" autocomplete="username" maxlength="256" required autofocus>
+      </label>
+      <div>
+        <label for="login-password">Пароль</label>
+        <div class="password-field">
+          <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+          <button class="text-action" type="button" aria-label="Показать пароль" aria-controls="login-password">Показать</button>
+        </div>
+      </div>
+      <p class="field-error" role="alert" hidden></p>
+      <button class="button button--primary" type="submit" disabled>Войти</button>
+      <a class="preview-link" href="./?demo=1">Открыть демоверсию</a>
+    </form>
+  </main>
+</body>
+</html>
