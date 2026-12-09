@@ -12,9 +12,7 @@ import { fillSelect, ticketHref } from './ui.js';
 
 const app = document.querySelector('#app');
 const projectSelect = document.querySelector('#current-project');
-const globalSearch = document.querySelector('#global-search');
-const searchInput = globalSearch.querySelector('input');
-const ticketList = createTicketList(query => { searchInput.value = query; });
+const ticketList = createTicketList();
 const demoRoleSelect = document.querySelector('#demo-role');
 
 let projectId = 'campus';
@@ -71,7 +69,6 @@ function renderScreen() {
   unmountNotifications?.();
   unmountNotifications = undefined;
   updateTicketFormProject = undefined;
-  ticketList.unmount();
   const currentUser = getCurrentUser();
   const canCreateTicket = currentUser.role === 'tester';
   updateAccount(currentUser);
@@ -191,12 +188,6 @@ projectSelect.addEventListener('change', () => {
     renderRoute();
   } else goToList(projectSelect.value);
 });
-
-globalSearch.addEventListener('submit', event => {
-  event.preventDefault();
-  if (location.hash.length > 1) goToList();
-});
-searchInput.addEventListener('input', () => ticketList.setQuery(searchInput.value));
 
 // Remember only links followed inside this app. A direct URL gets a local fallback.
 document.addEventListener('click', event => {

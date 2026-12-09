@@ -51,21 +51,13 @@ function filterTickets(tickets, filters) {
   });
 }
 
-export function createTicketList(onQueryChange) {
+export function createTicketList() {
   let filters = { ...emptyFilters };
   let page = 0;
-  let refreshQuery;
 
   function reset() {
     filters = { ...emptyFilters };
     page = 0;
-    onQueryChange('');
-  }
-
-  function setQuery(query) {
-    filters.query = query;
-    page = 0;
-    refreshQuery?.();
   }
 
   function mount(root, projectId, canCreateTicket, canRegisterSoftware) {
@@ -116,7 +108,6 @@ export function createTicketList(onQueryChange) {
     form.addEventListener('input', event => {
       const { name, value } = event.target;
       filters[name] = value;
-      if (name === 'query') onQueryChange(value);
       page = 0;
       updateResults();
     });
@@ -135,18 +126,10 @@ export function createTicketList(onQueryChange) {
       updateResults();
     });
 
-    refreshQuery = () => {
-      queryInput.value = filters.query;
-      updateResults();
-    };
     updateResults();
     document.title = 'Тикеты · Баг-трекер';
     root.replaceChildren(view);
   }
 
-  function unmount() {
-    refreshQuery = undefined;
-  }
-
-  return { mount, unmount, reset, setQuery };
+  return { mount, reset };
 }
