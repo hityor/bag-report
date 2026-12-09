@@ -23,6 +23,7 @@ export function mountAttachmentPicker(container, { inlinePreview = false, errorI
   const defaultLabel = triggerLabel.textContent;
   const preview = view.querySelector('.attachment-preview');
   const previewLabel = preview.querySelector('[data-attachment-label]');
+  const remove = view.querySelector('[data-remove-attachment]');
 
   view.querySelector('.field-error').id = errorId;
   input.setAttribute('aria-describedby', errorId);
@@ -33,6 +34,7 @@ export function mountAttachmentPicker(container, { inlinePreview = false, errorI
     const file = input.files[0];
     const message = validationMessage(file);
     setFieldError(input, message);
+    remove.hidden = !file;
     if (inlinePreview) {
       triggerLabel.textContent = file ? attachmentLabel(file) : defaultLabel;
     } else {
@@ -43,6 +45,11 @@ export function mountAttachmentPicker(container, { inlinePreview = false, errorI
   }
 
   input.addEventListener('change', update);
+  remove.addEventListener('click', () => {
+    input.value = '';
+    update();
+    input.focus();
+  });
   return { input, update };
 }
 

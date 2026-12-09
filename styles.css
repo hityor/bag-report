@@ -88,8 +88,8 @@ h3 { font-size: 14px; font-weight: 650; }
   font-weight: 650;
 }
 main { padding: 36px 32px 32px; }
-.page-heading { margin-bottom: 20px; }
-.page-heading p { margin-top: 6px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.page-heading { margin-bottom: 20px; overflow-wrap: anywhere; }
+.page-heading p { margin-top: 6px; color: var(--muted); font-size: 13px; }
 .back-link {
   display: inline-flex;
   align-items: center;
@@ -302,6 +302,7 @@ textarea { display: block; height: 80px; min-height: 80px; resize: vertical; }
   background: var(--surface);
   font-size: 14px;
   font-weight: 650;
+  overflow-wrap: anywhere;
 }
 .attachment-picker:hover .attachment-trigger { background: var(--surface-muted); }
 .field-error { display: block; margin-top: 4px; color: #b42332; font-size: 12px; }

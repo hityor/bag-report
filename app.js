@@ -22,6 +22,14 @@ let registeredTicketNumber;
 let createdProject;
 let pendingLink;
 let unmountNotifications;
+let updateTicketFormProject;
+
+function rememberProject(id) {
+  if (projectId !== id) ticketList.reset();
+  projectId = id;
+  projectSelect.value = id;
+  if (history.state?.projectId !== id) history.replaceState({ ...history.state, projectId: id }, '');
+}
 
 function ticketFromPath(path) {
   let number;
@@ -62,6 +70,7 @@ function renderRoute() {
 function renderScreen() {
   unmountNotifications?.();
   unmountNotifications = undefined;
+  updateTicketFormProject = undefined;
   ticketList.unmount();
   const currentUser = getCurrentUser();
   const canCreateTicket = currentUser.role === 'tester';
@@ -73,17 +82,19 @@ function renderScreen() {
     history.replaceState(null, '', '#projects');
     path = 'projects';
   }
-  let selected = projectId;
-  if (path === 'notifications' && history.state?.notificationProject) selected = history.state.notificationProject;
+  const [ticketPath, search] = path.split('?');
+  const isTicket = path.startsWith('ticket/');
+  const ticket = isTicket ? ticketFromPath(ticketPath) : undefined;
+  let selected = history.state?.projectId ?? history.state?.notificationProject ?? projectId;
   if (path.startsWith('project/')) selected = path.slice('project/'.length);
+  if (ticket && Object.hasOwn(options, ticket.softwareId)) selected = ticket.softwareId;
   if (!Object.hasOwn(options, selected)) {
     selected = projects[0].id;
     if (path.startsWith('project/')) history.replaceState(null, '', '#project/' + selected);
   }
-  if (selected !== projectId) ticketList.reset();
-  projectId = selected;
   projectSelect.replaceChildren();
-  fillSelect(projectSelect, options, projectId);
+  fillSelect(projectSelect, options, selected);
+  rememberProject(selected);
 
   const profileActive = path === 'profile';
   const projectsActive = path === 'projects' || path === 'projects/new';
@@ -98,7 +109,6 @@ function renderScreen() {
   document.querySelector('.account').ariaCurrent = profileActive ? 'page' : null;
 
   if (path === 'notifications') {
-    history.replaceState({ ...history.state, notificationProject: projectId }, '');
     unmountNotifications = mountNotifications(app, projectId, options[projectId]);
     return;
   }
@@ -123,22 +133,26 @@ function renderScreen() {
 
   if (path === 'new') {
     if (canCreateTicket) {
-      mountNewTicket(app, projectId, onTicketCreated, currentUser);
+      updateTicketFormProject = mountNewTicket(app, projectId, {
+        user: currentUser,
+        onCreated: onTicketCreated,
+        onProjectChange(id) {
+          rememberProject(id);
+          app.querySelector('.back-link').remove();
+          mountBackLink(app, id);
+        },
+      });
       return;
     }
-    history.replaceState(null, '', '#');
+    history.replaceState(history.state, '', '#');
   }
 
-  if (path.startsWith('ticket/')) {
-    const [ticketPath, search] = path.split('?');
-    const ticket = ticketFromPath(ticketPath);
+  if (isTicket) {
     if (!ticket || !Object.hasOwn(options, ticket.softwareId)) {
       mountTicketNotFound(app, projectId);
       return;
     }
 
-    projectId = ticket.softwareId;
-    projectSelect.value = projectId;
     return mountTicketDetail(app, ticket, {
       user: currentUser,
       showRegistration: ticket.number === registeredTicketNumber,
@@ -149,8 +163,8 @@ function renderScreen() {
   ticketList.mount(app, projectId, canCreateTicket, currentUser.canRegisterSoftware);
 }
 
-function goToList() {
-  if (location.hash !== '#project/' + projectId) location.hash = 'project/' + projectId;
+function goToList(id = projectId) {
+  if (location.hash !== '#project/' + id) location.hash = 'project/' + id;
   else renderRoute();
 }
 
@@ -170,13 +184,12 @@ if (demoRole) {
   });
 }
 projectSelect.addEventListener('change', () => {
-  projectId = projectSelect.value;
-  ticketList.reset();
-  if (location.hash === '#notifications') {
-    history.replaceState({ ...history.state, notificationProject: projectId }, '');
+  if (updateTicketFormProject) {
+    updateTicketFormProject(projectSelect.value);
+  } else if (location.hash === '#notifications' || location.hash === '#profile') {
+    rememberProject(projectSelect.value);
     renderRoute();
-  } else if (location.hash === '#profile') renderRoute();
-  else goToList();
+  } else goToList(projectSelect.value);
 });
 
 globalSearch.addEventListener('submit', event => {

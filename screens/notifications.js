@@ -10,7 +10,7 @@ export function mountNotifications(root, projectId, projectName) {
   const empty = view.querySelector('[data-feed-empty]');
   const status = view.querySelector('[role="status"]');
   const error = view.querySelector('[role="alert"]');
-  let filter = 'all';
+  let filter = history.state?.notificationFilter === 'unread' ? 'unread' : 'all';
 
   view.querySelector('.page-heading p').textContent = 'Ваши события по тикетам ' + projectName;
   empty.querySelector('a').href = '#project/' + encodeURIComponent(projectId);
@@ -75,6 +75,7 @@ export function mountNotifications(root, projectId, projectName) {
 
   for (const button of filters) button.addEventListener('click', () => {
     filter = button.dataset.filter;
+    history.replaceState({ ...history.state, notificationFilter: filter }, '');
     status.textContent = '';
     render();
   });

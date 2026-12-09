@@ -14,15 +14,23 @@ const requiredMessages = {
   priority: 'Выберите приоритет.',
 };
 
-export function mountNewTicket(root, projectId, onCreated, user) {
+export function mountNewTicket(root, projectId, { user, onCreated, onProjectChange }) {
   const view = cloneTemplate('new-ticket-template');
   const form = view.querySelector('form');
   const button = form.querySelector('[type="submit"]');
   const formError = form.querySelector('.form-error');
   const attachmentPicker = mountAttachmentPicker(form.querySelector('.materials'), { inlinePreview: true });
 
-  view.querySelector('.page-heading p').textContent = projectSubtitle(projectId);
-  fillSelect(form.elements.namedItem('softwareId'), projectOptions(), projectId);
+  const subtitle = view.querySelector('.page-heading p');
+  const project = form.elements.namedItem('softwareId');
+  function changeProject(id) {
+    project.value = id;
+    subtitle.textContent = projectSubtitle(id);
+    onProjectChange(id);
+  }
+  fillSelect(project, projectOptions(), projectId);
+  subtitle.textContent = projectSubtitle(projectId);
+  project.addEventListener('change', () => changeProject(project.value));
   fillSelect(form.elements.namedItem('priority'), priorities);
 
   form.addEventListener('input', event => {
@@ -71,4 +79,5 @@ export function mountNewTicket(root, projectId, onCreated, user) {
 
   document.title = 'Создание баг-репорта · Баг-трекер';
   root.replaceChildren(view);
+  return changeProject;
 }
