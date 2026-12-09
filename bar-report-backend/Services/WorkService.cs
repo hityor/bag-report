@@ -1,12 +1,11 @@
 using bar_report_backend.Data.Entities;
 using bar_report_backend.Data.Repositories;
-using bar_report_backend.Data.Storage;
 using bar_report_backend.Models;
 
 namespace bar_report_backend.Services;
 
 public sealed class WorkService(TicketChanges changes, AccessPolicy policy, TeamRepository teams,
-    DiscussionService discussion, AttachmentStore files, TimeProvider clock)
+    DiscussionService discussion, AttachmentService files, TimeProvider clock)
 {
     public Task<Comment> SubmitReport(Guid ticketId, CommentDraft draft, Guid actorId) =>
         AddDeveloperComment(ticketId, draft, actorId);
@@ -87,7 +86,7 @@ public sealed class WorkService(TicketChanges changes, AccessPolicy policy, Team
         var verification = new Verification
         {
             Id = Guid.NewGuid(), Tester = tester, Passed = passed, Details = details,
-            CheckedAt = clock.GetUtcNow().UtcDateTime, Attachments = await Input.Attachments(input.Attachments, files)
+            CheckedAt = clock.GetUtcNow().UtcDateTime, Attachments = await files.Validate(input.Attachments, actorId)
         };
         ticket.ApplyVerification(verification);
         await changes.Save(ticket, actorId, EventType.REVIEW_RECORDED,

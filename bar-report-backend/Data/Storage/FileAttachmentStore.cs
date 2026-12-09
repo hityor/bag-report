@@ -32,11 +32,11 @@ public sealed class FileAttachmentStore : AttachmentStore
             while ((read = await content.ReadAsync(buffer)) != 0)
             {
                 size += read;
-                if (size > int.MaxValue) throw new InvalidDataException("Размер вложения превышает диапазон SizeBytes.");
+                if (size > AttachmentLimits.MaxFileSize) throw new InvalidDataException("Размер вложения превышает 20 МиБ.");
                 await target.WriteAsync(buffer.AsMemory(0, read));
             }
             return new AttachmentRef { FileName = name, MediaType = mediaType.Trim(), SizeBytes = (int)size,
-                Uri = new Uri($"attachments/{id}", UriKind.Relative) };
+                Uri = AttachmentUris.For(Guid.ParseExact(id, "N")) };
         }
         catch
         {
@@ -47,9 +47,7 @@ public sealed class FileAttachmentStore : AttachmentStore
 
     public Task<Stream?> Find(AttachmentRef reference)
     {
-        var uri = reference.Uri;
-        if (uri.IsAbsoluteUri || !uri.OriginalString.StartsWith("attachments/", StringComparison.Ordinal)
-            || !Guid.TryParseExact(uri.OriginalString["attachments/".Length..], "N", out var id))
+        if (!AttachmentUris.TryGetId(reference.Uri, out var id))
             return Task.FromResult<Stream?>(null);
         var path = Path.Combine(root, id.ToString("N"));
         try
@@ -59,5 +57,12 @@ public sealed class FileAttachmentStore : AttachmentStore
         }
         catch (FileNotFoundException) { return Task.FromResult<Stream?>(null); }
         catch (DirectoryNotFoundException) { return Task.FromResult<Stream?>(null); }
+    }
+
+    public Task Delete(AttachmentRef reference)
+    {
+        if (!AttachmentUris.TryGetId(reference.Uri, out var id)) throw new ArgumentException("Некорректная ссылка на вложение.");
+        File.Delete(Path.Combine(root, id.ToString("N")));
+        return Task.CompletedTask;
     }
 }

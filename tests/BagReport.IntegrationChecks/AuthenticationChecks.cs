@@ -79,6 +79,7 @@ internal static class AuthenticationChecks
             using var update = await Send(client, HttpMethod.Put, "/api/profile",
                 new ProfileRequest("Changed", "Tester", "auth@example.test"), login.Csrf);
             Checks.That(update.StatusCode == HttpStatusCode.NoContent, "Authenticated CSRF token did not work after login");
+            await FeatureChecks.Run(provider, client, login, files);
             using var forbidden = await Send(client, HttpMethod.Post, "/api/software",
                 new SoftwareRequest("Forbidden", "Description", "UTC"), login.Csrf);
             Checks.That(forbidden.StatusCode == HttpStatusCode.Forbidden, "Login granted software registration rights");

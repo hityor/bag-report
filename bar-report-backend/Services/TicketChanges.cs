@@ -45,6 +45,16 @@ public sealed class TicketChanges(TicketRepository tickets, NotificationGateway 
             {
                 ticket.Comments.Add(comment);
                 await comments.Save(ticket.Id, comment);
+                if (comment.Recipient is Employee recipient)
+                {
+                    await notifications.Notify(new Notification
+                    {
+                        Id = Guid.NewGuid(), RecipientId = recipient.Id, TicketId = ticket.Id,
+                        Type = EventType.COMMENT_ADDED, TargetCommentId = comment.Id,
+                        Title = $"{ticket.Number}: {(comment.ReplyToId is null ? "адресный комментарий" : "ответ на комментарий")}",
+                        Body = comment.Body, CreatedAt = comment.CreatedAt
+                    });
+                }
             }
             if (ticketEvent is not null) await notifications.Publish(ticket.Id, ticketEvent);
         });

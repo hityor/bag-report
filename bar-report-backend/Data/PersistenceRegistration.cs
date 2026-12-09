@@ -23,6 +23,7 @@ public static class PersistenceRegistration
         services.AddScoped<SoftwareRepository, EfSoftwareRepository>();
         services.AddScoped<TeamRepository, EfTeamRepository>();
         services.AddScoped<CommentRepository, EfCommentRepository>();
+        services.AddScoped<AttachmentRepository, EfAttachmentRepository>();
         services.AddScoped<UnitOfWork, EfUnitOfWork>();
         services.AddScoped<NotificationGateway, EfNotificationGateway>();
         var attachments = configuration["Storage:AttachmentsPath"] ?? "App_Data/attachments";

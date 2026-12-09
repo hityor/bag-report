@@ -6,6 +6,8 @@ public interface TeamRepository
 {
     Task<Team?> FindById(Guid id);
 
+    Task<IReadOnlyList<Team>> ListBySoftware(Guid softwareId);
+
     Task<bool> BelongsToSoftware(Guid teamId, Guid softwareId);
 
     Task<bool> HasDeveloper(Guid teamId, Guid actorId);

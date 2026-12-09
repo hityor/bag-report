@@ -1,5 +1,6 @@
 using System.Text.Json;
 using bar_report_backend.Data.Authentication;
+using bar_report_backend.Data.Storage;
 using bar_report_backend.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -10,6 +11,7 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 {
     public DbSet<Employee> Employees => Set<Employee>();
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
+    public DbSet<UploadedAttachment> UploadedAttachments => Set<UploadedAttachment>();
     public DbSet<Tester> Testers => Set<Tester>();
     public DbSet<SoftwareManager> SoftwareManagers => Set<SoftwareManager>();
     public DbSet<TeamLead> TeamLeads => Set<TeamLead>();
@@ -27,6 +29,13 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasSequence<long>("TicketNumbers");
+
+        modelBuilder.Entity<UploadedAttachment>(entity =>
+        {
+            entity.HasKey(attachment => attachment.Id);
+            entity.HasOne<Employee>().WithMany().HasForeignKey(attachment => attachment.UploadedById)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<UserAccount>(entity =>
         {

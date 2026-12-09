@@ -457,6 +457,33 @@ namespace bar_report_backend.Data.Migrations
                     b.ToTable("WorkReports");
                 });
 
+            modelBuilder.Entity("bar_report_backend.Data.Storage.UploadedAttachment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UploadedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UploadedById");
+
+                    b.ToTable("UploadedAttachments");
+                });
+
             modelBuilder.Entity("bar_report_backend.Data.Entities.Developer", b =>
                 {
                     b.HasBaseType("bar_report_backend.Data.Entities.Employee");
@@ -877,6 +904,15 @@ namespace bar_report_backend.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("bar_report_backend.Data.Storage.UploadedAttachment", b =>
+                {
+                    b.HasOne("bar_report_backend.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("bar_report_backend.Data.Entities.BugTicket", b =>

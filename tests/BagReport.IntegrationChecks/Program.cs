@@ -118,7 +118,8 @@ internal static class Checks
         {
             var store = services.GetRequiredService<AttachmentStore>();
             await using var source = new MemoryStream("file contents"u8.ToArray());
-            var file = await store.Save(source, "screen.txt", "text/plain");
+            var file = await services.GetRequiredService<AttachmentService>()
+                .Upload(source, "screen.txt", "text/plain", fixture.Tester.Id);
             await using var loaded = await store.Find(file);
             That(loaded is not null && loaded.Length == file.SizeBytes, "Attachment round trip failed");
             That(await store.Find(file with { Uri = new Uri("attachments/../../outside", UriKind.Relative) }) is null, "Traversal reference accepted");

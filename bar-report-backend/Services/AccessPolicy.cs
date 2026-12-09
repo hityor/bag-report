@@ -42,16 +42,23 @@ public sealed class AccessPolicy(SoftwareRepository software, TeamRepository tea
         if (actor is not TeamLead || team.Lead.Id != actor.Id) throw ServiceException.Forbidden();
     }
 
-    public async Task<Employee> RequireParticipant(Guid actorId, BugTicket ticket)
+    public async Task<bool> CanReadTicket(Guid actorId, BugTicket ticket) =>
+        await software.FindMember(ticket.SoftwareId, actorId) is not null;
+
+    public async Task<Employee> RequireParticipant(Guid actorId, BugTicket ticket) =>
+        await FindParticipant(actorId, ticket) ?? throw ServiceException.Forbidden();
+
+    public async Task<Employee?> FindParticipant(Guid actorId, BugTicket ticket)
     {
-        var member = await RequireSoftwareMember(actorId, ticket.SoftwareId);
+        var member = await software.FindMember(ticket.SoftwareId, actorId);
+        if (member is null) return null;
         if (ticket.Reporter.Id == actorId || ticket.Assignees.Any(d => d.Id == actorId))
             return member;
         if (member is SoftwareManager && (await GetSoftware(ticket.SoftwareId)).Manager.Id == actorId)
             return member;
         if (member is TeamLead && ticket.TeamId is Guid id && (await teams.FindById(id))?.Lead.Id == actorId)
             return member;
-        throw ServiceException.Forbidden();
+        return null;
     }
 
     public async Task<Employee> GetEmployee(Guid actorId) =>

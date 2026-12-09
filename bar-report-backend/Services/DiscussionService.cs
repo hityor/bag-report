@@ -1,12 +1,11 @@
 using bar_report_backend.Data.Entities;
 using bar_report_backend.Data.Repositories;
-using bar_report_backend.Data.Storage;
 using bar_report_backend.Models;
 
 namespace bar_report_backend.Services;
 
 public sealed class DiscussionService(TicketChanges changes, CommentRepository comments, AccessPolicy policy,
-    AttachmentStore files, TimeProvider clock)
+    AttachmentService files, TimeProvider clock)
 {
     public async Task<Comment> AddComment(Guid ticketId, CommentDraft draft, Guid actorId)
     {
@@ -29,7 +28,7 @@ public sealed class DiscussionService(TicketChanges changes, CommentRepository c
         {
             Id = Guid.NewGuid(), Body = Input.Text(draft.Body, "Текст комментария"),
             Author = author, Recipient = recipient, ReplyToId = draft.ReplyToId,
-            Attachments = await Input.Attachments(draft.Attachments, files), CreatedAt = clock.GetUtcNow().UtcDateTime
+            Attachments = await files.Validate(draft.Attachments, author.Id), CreatedAt = clock.GetUtcNow().UtcDateTime
         };
         await changes.Save(ticket, author.Id, comment: comment);
         return comment;
