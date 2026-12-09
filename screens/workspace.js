@@ -1,50 +1,20 @@
 import { mountBackLink } from '../components/back-link.js';
-import { formatDeadline } from '../dates.js';
 import { cloneTemplate, fillSelect, ticketHref } from '../ui.js';
 import { mountNewTicket } from './new-ticket.js';
+import { mountServerNotifications } from './notifications.js';
 import { mountProfile } from './profile.js';
 import { mountNewProject, mountProjects } from './projects.js';
 import { mountProjectTickets } from './project-tickets.js';
-import { ticketDetailView } from './ticket-detail.js';
+import { mountServerTicket } from './server-ticket.js';
 
 function memberName(member) {
   return member.firstName + ' ' + member.lastName;
-}
-
-function mountServerTicket(root, ticket, projectName, created) {
-  const view = ticketDetailView({ ...ticket, ...ticket.details }, projectName, memberName(ticket.reporter), created);
-  view.querySelector('#discussion').remove();
-  view.querySelector('.ticket-plan').remove();
-  const plan = view.querySelector('.ticket-workflow');
-  plan.querySelector('h2').textContent = 'План исправления';
-  plan.querySelector('[data-team-details]').hidden = false;
-  plan.querySelector('[data-workflow-team]').textContent = ticket.teamId ?? 'Не назначена';
-  plan.querySelector('[data-workflow-developers]').textContent = ticket.assignees.map(memberName).join(', ') || 'Не назначены';
-  plan.querySelector('[data-workflow-deadline]').textContent = formatDeadline(ticket.deadline);
-  plan.querySelector('[data-result-details]').hidden = true;
-  if (ticket.fixOrder) {
-    plan.querySelector('[data-order-details]').hidden = false;
-    plan.querySelector('[data-fix-order]').textContent = 'Ранг ' + ticket.fixOrder.rank + ' · ' + ticket.fixOrder.reason;
-  }
-  if (ticket.details.attachments.length) {
-    const heading = document.createElement('h3');
-    heading.textContent = 'Материалы';
-    const files = document.createElement('ul');
-    for (const file of ticket.details.attachments) {
-      const item = document.createElement('li');
-      item.textContent = file.fileName;
-      files.append(item);
-    }
-    view.querySelector('article').append(heading, files);
-  }
-  root.replaceChildren(view);
 }
 
 export function startWorkspace(root, user, request, updateAccount) {
   const select = document.querySelector('#current-project');
   const account = document.querySelector('.account');
   const nav = document.querySelector('.sidebar-nav');
-  nav.querySelector('[href="#notifications"]').hidden = true;
   let projectId;
   let changeFormProject;
   let createdProject;
@@ -59,7 +29,7 @@ export function startWorkspace(root, user, request, updateAccount) {
 
   function updateNav(path) {
     account.ariaCurrent = path === 'profile' ? 'page' : null;
-    const section = path.startsWith('projects') ? '#projects' : '#';
+    const section = path === 'notifications' ? '#notifications' : path.startsWith('projects') ? '#projects' : '#';
     for (const link of nav.querySelectorAll('a')) {
       const active = path !== 'profile' && link.getAttribute('href') === section;
       link.classList.toggle('active', active);
@@ -69,7 +39,7 @@ export function startWorkspace(root, user, request, updateAccount) {
 
   async function render() {
     const current = ++revision;
-    const path = location.hash.slice(1).split('?')[0];
+    const [path, query] = location.hash.slice(1).split('?');
     changeFormProject = null;
     select.disabled = true;
     root.textContent = 'Загрузка…';
@@ -86,6 +56,11 @@ export function startWorkspace(root, user, request, updateAccount) {
             return user;
           },
         });
+        return;
+      }
+      if (path === 'notifications') {
+        document.querySelector('.topbar').hidden = true;
+        mountServerNotifications(root, request);
         return;
       }
       const projects = await request('/software');
@@ -120,7 +95,9 @@ export function startWorkspace(root, user, request, updateAccount) {
         const ticket = await request('/tickets/' + encodeURIComponent(path.slice(7)));
         if (current !== revision) return;
         selectProject(ticket.softwareId);
-        mountServerTicket(root, ticket, names[ticket.softwareId] ?? ticket.softwareId, ticket.id === createdTicketId);
+        mountServerTicket(root, ticket, projects.find(item => item.id === ticket.softwareId), {
+          created: ticket.id === createdTicketId, user, request, target: new URLSearchParams(query), reload: render,
+        });
         createdTicketId = undefined;
       } else if (path === 'new' && user.roles.includes('Tester')) {
         changeFormProject = mountNewTicket(root, projectId, {

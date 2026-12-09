@@ -51,18 +51,25 @@ function bindPlanDialog(dialog, trigger, { prepare, validate, save, onSaved }) {
       cancel.disabled = submit.disabled = false;
     }
 
-    if (dialog.isConnected) {
+    if (updated && dialog.isConnected) {
       dialog.close();
       onSaved(updated);
     }
   });
 }
 
-export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
+export function mountTicketPlan(panel, initialTicket, user, onUpdate, {
+  projectTeams = getProjectTeams(initialTicket.softwareId),
+  teamNameFor = id => teams[id],
+  timeZone,
+  saveTeam = teamId => assignTeam(initialTicket.number, teamId, user),
+  saveDeadline = deadline => setDeadline(initialTicket.number, deadline, user),
+  saveFixOrder = values => setFixOrder(initialTicket.number, values, user),
+} = {}) {
   let ticket = initialTicket;
-  const projectTeams = getProjectTeams(ticket.softwareId);
   const teamName = panel.querySelector('[data-plan-team]');
   const deadlineValue = panel.querySelector('[data-plan-deadline]');
+  const orderValue = panel.querySelector('[data-fix-order]');
   const editTeam = panel.querySelector('[data-edit-team]');
   const editDeadline = panel.querySelector('[data-edit-deadline]');
   const editOrder = panel.querySelector('[data-edit-order]');
@@ -70,12 +77,15 @@ export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
 
   function updatePlan() {
     const closed = ticket.status === 'CLOSED';
-    teamName.textContent = teams[ticket.teamId] ?? 'Не назначена';
+    teamName.textContent = teamNameFor(ticket.teamId) ?? 'Не назначена';
     deadlineValue.textContent = formatDeadline(ticket.deadline);
+    const order = ticket.fixOrder;
+    orderValue.textContent = order ? `Ранг ${order.rank} · ${order.reason}` : 'Пока не задана';
     editTeam.textContent = ticket.teamId ? 'Изменить команду' : 'Назначить команду';
     editDeadline.textContent = ticket.deadline ? 'Изменить дедлайн' : 'Установить дедлайн';
     editOrder.textContent = ticket.fixOrder ? 'Изменить порядок' : 'Задать порядок';
     editTeam.hidden = editDeadline.hidden = editOrder.hidden = closed;
+    panel.querySelector('[data-no-teams]').hidden = !editTeam.disabled || closed;
   }
 
   function applyUpdate(updated, message) {
@@ -90,9 +100,7 @@ export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
   const dialogTicket = `${ticket.number} · ${ticket.title}`;
   for (const label of panel.querySelectorAll('[data-dialog-ticket]')) label.textContent = dialogTicket;
 
-  const noTeams = Object.keys(projectTeams).length === 0;
-  editTeam.disabled = noTeams;
-  panel.querySelector('[data-no-teams]').hidden = !noTeams || ticket.status === 'CLOSED';
+  editTeam.disabled = Object.keys(projectTeams).length === 0;
 
   const teamField = teamDialog.querySelector('select');
   const warning = teamDialog.querySelector('[data-team-change]');
@@ -108,11 +116,11 @@ export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
       status.textContent = '';
     },
     validate: ({ teamId }) => Object.hasOwn(projectTeams, teamId) ? {} : { teamId: 'Выберите команду проекта.' },
-    save: ({ teamId }) => assignTeam(ticket.number, teamId, user),
+    save: ({ teamId }) => saveTeam(teamId),
     onSaved(updated) {
       const message = ticket.teamId === updated.teamId
         ? 'Команда уже назначена.'
-        : `Команда ${teams[updated.teamId]} назначена.`;
+        : `Назначена команда: ${teamNameFor(updated.teamId)}.`;
       applyUpdate(updated, message);
     },
   });
@@ -120,12 +128,12 @@ export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
   bindPlanDialog(deadlineDialog, editDeadline, {
     prepare(fields) {
       deadlineDialog.querySelector('[data-current-deadline]').textContent = formatDeadline(ticket.deadline);
-      fields.deadline.min = today();
+      fields.deadline.min = today(timeZone);
       fields.deadline.value = ticket.deadline ?? '';
       status.textContent = '';
     },
-    validate: ({ deadline }) => isAllowedDeadline(deadline) ? {} : { deadline: 'Укажите сегодняшнюю или более позднюю дату.' },
-    save: ({ deadline }) => setDeadline(ticket.number, deadline, user),
+    validate: ({ deadline }) => isAllowedDeadline(deadline, timeZone) ? {} : { deadline: 'Укажите сегодняшнюю или более позднюю дату.' },
+    save: ({ deadline }) => saveDeadline(deadline),
     onSaved(updated) {
       applyUpdate(updated, 'Дедлайн сохранён.');
     },
@@ -138,7 +146,7 @@ export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
       status.textContent = '';
     },
     validate: ({ rank, reason }) => getFixOrderErrors({ rank: Number(rank), reason }),
-    save: ({ rank, reason }) => setFixOrder(ticket.number, { rank: Number(rank), reason }, user),
+    save: ({ rank, reason }) => saveFixOrder({ rank: Number(rank), reason }),
     onSaved: updated => applyUpdate(updated, 'Очерёдность исправления сохранена.'),
   });
 

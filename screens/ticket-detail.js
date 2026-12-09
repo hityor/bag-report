@@ -45,16 +45,13 @@ export function mountTicketDetail(root, ticket, { user, showRegistration, target
   const historyPanel = view.querySelector('[data-discussion-history]');
   const plan = view.querySelector('.ticket-plan');
   const problemPanel = view.querySelector('[data-problem-report]');
-  const orderFields = view.querySelectorAll('[data-fix-order]');
   const updateRecipients = mountDiscussion(view.querySelector('#discussion'), ticket, user);
 
   function updateTicketSummary(updated) {
     fillTicketBadges(badges, updated);
     const order = updated.fixOrder;
     workflow.querySelector('[data-order-details]').hidden = !order;
-    for (const field of orderFields) {
-      field.textContent = order ? `Ранг ${order.rank} · ${order.reason}` : 'Пока не задана';
-    }
+    workflow.querySelector('[data-fix-order]').textContent = order ? `Ранг ${order.rank} · ${order.reason}` : 'Пока не задана';
     renderTicketHistory(historyPanel, updated);
     updateRecipients(updated);
     const problem = updated.history?.findLast(event => event.type === 'PROBLEM_REPORTED' && event.outcome === updated.status);

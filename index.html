@@ -71,6 +71,8 @@
       </div>
       <p class="plan-status" role="status"></p>
       <p class="field-error" role="alert"></p>
+      <button class="button button--secondary" type="button" data-feed-more hidden>Загрузить ещё</button>
+      <button class="button button--secondary" type="button" data-feed-retry hidden>Повторить</button>
     </section>
   </template>
 
@@ -323,9 +325,12 @@
             <button type="button" data-panel="history" aria-pressed="false">История изменений</button>
           </div>
           <div data-discussion-comments>
+            <p class="plan-status" role="status" data-comments-status></p>
+            <p class="field-error" role="alert" data-comments-error></p>
+            <button class="button button--secondary" type="button" data-comments-retry hidden>Повторить</button>
             <div class="comments"></div>
             <form class="comment-form">
-              <label>Уведомить
+              <label><span data-recipient-label>Уведомить</span>
                 <select name="recipientId"><option value="">Без уведомления</option></select>
               </label>
               <div class="comment-reply" hidden>
@@ -371,11 +376,14 @@
           </div>
         </dl>
         <p class="plan-caption" data-review-instructions hidden>Повторите шаги воспроизведения в указанной версии ПО.</p>
+        <p class="plan-caption" data-handoff-prerequisite hidden>Для передачи на проверку сначала нужно назначить исполнителей.</p>
         <div class="workflow-actions">
           <button class="button button--secondary" type="button" data-workflow-action="assign" hidden>Назначить разработчика</button>
           <button class="button button--primary" type="button" data-workflow-action="handoff" hidden>Передать на проверку</button>
           <button class="button button--secondary" type="button" data-workflow-action="delay" hidden>Сообщить о задержке</button>
           <button class="button button--secondary" type="button" data-workflow-action="fail" hidden>Не удалось исправить</button>
+          <button class="button button--secondary" type="button" data-workflow-action="report" hidden>Отчёт о работе</button>
+          <button class="button button--secondary" type="button" data-workflow-action="blocker" hidden>Сообщить о блокере</button>
           <button class="button button--primary" type="button" data-workflow-action="close" hidden>Закрыть баг</button>
           <button class="button button--secondary" type="button" data-workflow-action="rework" hidden>Вернуть на доработку</button>
         </div>
@@ -408,7 +416,7 @@
               </label>
             </fieldset>
             <fieldset class="workflow-fields" data-workflow-fields="problem" hidden disabled>
-              <label>Причина *
+              <label><span data-workflow-reason-label>Причина *</span>
                 <textarea name="reason" required maxlength="2000" aria-describedby="workflow-reason-error"></textarea>
                 <span class="field-error" id="workflow-reason-error" hidden></span>
               </label>

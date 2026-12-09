@@ -44,20 +44,46 @@ function describeEvent(event) {
   return null;
 }
 
+function renderEvent(event, [title, description]) {
+  const item = cloneTemplate('history-event-template').firstElementChild;
+  if (event.id) item.id = 'event-' + event.id;
+  item.querySelector('.comment-meta').textContent = dateTimeFormat.format(new Date(event.createdAt));
+  item.querySelector('[data-event-title]').textContent = event.actorName ? title + ' · ' + event.actorName : title;
+  item.querySelector('[data-event-description]').textContent = description;
+  if (event.attachment) item.append(renderAttachment(event.attachment));
+  return item;
+}
+
 export function renderTicketHistory(panel, ticket) {
   const items = document.createDocumentFragment();
   for (const event of ticketHistory(ticket)) {
     const content = describeEvent(event);
-    if (!content) continue;
-
-    const [title, description] = content;
-    const item = cloneTemplate('history-event-template').firstElementChild;
-    if (event.id) item.id = 'event-' + event.id;
-    item.querySelector('.comment-meta').textContent = dateTimeFormat.format(new Date(event.createdAt));
-    item.querySelector('[data-event-title]').textContent = `${title} · ${event.actorName}`;
-    item.querySelector('[data-event-description]').textContent = description;
-    if (event.attachment) item.append(renderAttachment(event.attachment));
-    items.append(item);
+    if (content) items.append(renderEvent(event, content));
   }
   panel.querySelector('[data-history-events]').replaceChildren(items);
+}
+
+function describeServerEvent({ type, changes }) {
+  switch (type) {
+    case 'TEAM_ASSIGNED': return [changes.previousTeamId ? 'Сменена команда' : 'Назначена команда', ''];
+    case 'DEADLINE_SET': return ['Установлен дедлайн', formatDeadline(changes.deadline)];
+    case 'DEVELOPER_ASSIGNED': return ['Назначены исполнители', ''];
+    case 'HANDED_OFF': return ['Передано на проверку', 'Версия ' + changes.ReleaseVersion];
+    case 'REVIEW_RECORDED': return [
+      changes.passed ? 'Баг закрыт' : 'Возвращено на доработку', changes.details ?? '',
+    ];
+    default: return ['Обновлён тикет', ''];
+  }
+}
+
+export function renderServerTicketHistory(panel, events, people) {
+  const names = new Map(people.map(person => [person.id, person.firstName + ' ' + person.lastName]));
+  const history = panel.querySelector('[data-history-events]');
+  if (!events.length) {
+    history.textContent = 'Изменений пока нет.';
+    return;
+  }
+  history.replaceChildren(...events.map(event => renderEvent({
+    id: event.id, createdAt: event.occurredAt, actorName: names.get(event.actorId),
+  }, describeServerEvent(event))));
 }

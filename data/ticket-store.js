@@ -134,7 +134,7 @@ export function setFixOrder(number, { rank, reason }, user) {
   });
 }
 
-const teamWorkStatuses = ['TEAM_ASSIGNED', 'IN_PROGRESS', 'REWORK', 'DELAYED', 'FAILED'];
+export const teamWorkStatuses = ['TEAM_ASSIGNED', 'IN_PROGRESS', 'REWORK', 'DELAYED', 'FAILED'];
 
 export function getWorkflowActions(ticket, user) {
   const ownTeam = user.role === 'lead' && ticket.teamId && ticket.teamId === user.teamId;
@@ -147,11 +147,11 @@ export function getWorkflowActions(ticket, user) {
   };
 }
 
-export function getProblemErrors({ outcome, reason, proposedDate }, deadline) {
+export function getProblemErrors({ outcome, reason, proposedDate }, deadline, timeZone) {
   const errors = {};
   if (!reason?.trim()) errors.reason = 'Опишите причину.';
   if (outcome === 'DELAYED') {
-    if (!isAllowedDeadline(proposedDate)) errors.proposedDate = 'Укажите сегодняшнюю или более позднюю дату.';
+    if (!isAllowedDeadline(proposedDate, timeZone)) errors.proposedDate = 'Укажите сегодняшнюю или более позднюю дату.';
     else if (deadline && proposedDate <= deadline) errors.proposedDate = 'Предложите дату позже действующего дедлайна.';
   }
   return errors;
@@ -190,7 +190,7 @@ export function assignDeveloper(number, developerId, user) {
   });
 }
 
-function parseLinks(value) {
+export function parseLinks(value) {
   return value.trim().split(/\s+/);
 }
 

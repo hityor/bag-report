@@ -228,6 +228,7 @@ textarea { display: block; height: 80px; min-height: 80px; resize: vertical; }
 .plan-item { display: grid; gap: 6px; }
 .plan-item dt, .plan-caption { color: var(--muted); font-size: 12px; }
 .plan-item dd { display: grid; gap: 10px; margin: 0; font-weight: 550; }
+[data-plan-team], [data-workflow-team] { overflow-wrap: anywhere; }
 .workflow-details:not([hidden]) ~ .workflow-details:not([hidden]), [data-review-instructions] { margin-top: 16px; }
 .workflow-details [data-review-note]:empty { display: none; }
 .workflow-links a { color: var(--accent); text-decoration: underline; }
