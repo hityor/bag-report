@@ -1,4 +1,3 @@
-# Visual Studio user files
 .vs/
 *.user
 *.suo
@@ -6,7 +5,11 @@
 *.userosscache
 *.sln.docstates
 
-# .NET build and test output
 [Bb]in/
 [Oo]bj/
 TestResults/
+
+.env
+.env.*
+!.env.example
+bar-report-backend/App_Data/

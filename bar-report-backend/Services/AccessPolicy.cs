@@ -9,7 +9,14 @@ public sealed class AccessPolicy(SoftwareRepository software, TeamRepository tea
         await software.FindMember(softwareId, actorId) ?? throw ServiceException.Forbidden();
 
     public async Task<T> RequireRole<T>(Guid actorId, Guid softwareId) where T : Employee =>
-        await RequireSoftwareMember(actorId, softwareId) as T ?? throw ServiceException.Forbidden();
+        (T)await RequireRole(actorId, softwareId, typeof(T));
+
+    public async Task<Employee> RequireRole(Guid actorId, Guid softwareId, Type role)
+    {
+        var actor = await RequireSoftwareMember(actorId, softwareId);
+        if (!role.IsInstanceOfType(actor)) throw ServiceException.Forbidden();
+        return actor;
+    }
 
     public async Task<Software> GetSoftware(Guid id) =>
         await software.FindById(id) ?? throw ServiceException.Missing("ПО не найдено.");
@@ -23,10 +30,16 @@ public sealed class AccessPolicy(SoftwareRepository software, TeamRepository tea
 
     public async Task<Team> RequireTeamLead(Guid actorId, BugTicket ticket)
     {
-        await RequireRole<TeamLead>(actorId, ticket.SoftwareId);
-        if (ticket.TeamId is not Guid id || await teams.FindById(id) is not Team team ||
-            team.Lead.Id != actorId) throw ServiceException.Forbidden();
+        var actor = await RequireRole<TeamLead>(actorId, ticket.SoftwareId);
+        if (ticket.TeamId is not Guid id || await teams.FindById(id) is not Team team)
+            throw ServiceException.Forbidden();
+        RequireTeamLead(actor, team);
         return team;
+    }
+
+    public static void RequireTeamLead(Employee actor, Team team)
+    {
+        if (actor is not TeamLead || team.Lead.Id != actor.Id) throw ServiceException.Forbidden();
     }
 
     public async Task<Employee> RequireParticipant(Guid actorId, BugTicket ticket)
@@ -43,6 +56,11 @@ public sealed class AccessPolicy(SoftwareRepository software, TeamRepository tea
 
     public async Task<Employee> GetEmployee(Guid actorId) =>
         await software.GetEmployee(actorId) ?? throw ServiceException.Forbidden();
+
+    public static void RequireRecipient(Employee actor, Notification notification)
+    {
+        if (notification.RecipientId != actor.Id) throw ServiceException.Forbidden();
+    }
 
     public static void RequireSoftwareRegistration(Employee actor)
     {

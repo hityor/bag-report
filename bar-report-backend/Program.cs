@@ -1,43 +1,60 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using bar_report_backend.Data;
 using bar_report_backend.Services;
+using bar_report_backend.Services.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc;
+using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers().AddJsonOptions(options =>
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute())).AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
+        options.Cookie.Name = AuthenticationSettings.CookieName;
+        options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Strict;
-        options.Events.OnRedirectToLogin = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-            return Task.CompletedTask;
-        };
-        options.Events.OnRedirectToAccessDenied = context =>
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            return Task.CompletedTask;
-        };
+        options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+        options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.SlidingExpiration = false;
+        options.EventsType = typeof(ApplicationCookieEvents);
     });
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = AuthenticationSettings.CsrfHeader;
+    options.Cookie.Name = "bag_report.csrf";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+});
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthenticationSettings.LoginLimiter, context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
+        }));
+});
 builder.Services.AddAuthorization();
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<AccessPolicy>();
-builder.Services.AddScoped<TicketChanges>();
-builder.Services.AddScoped<BugReportService>();
-builder.Services.AddScoped<PlanningService>();
-builder.Services.AddScoped<WorkService>();
-builder.Services.AddScoped<DiscussionService>();
-builder.Services.AddScoped<SoftwareService>();
-builder.Services.AddScoped<WorkspaceService>();
+builder.Services.AddBugTrackerPersistence(builder.Configuration, builder.Environment.ContentRootPath);
+builder.Services.AddBugTrackerApplication();
 
 var app = builder.Build();
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<BugTrackerDbContext>().Database.MigrateAsync();
+}
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 app.UseHttpsRedirection();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.Use(async (context, next) =>
@@ -53,6 +70,15 @@ app.Use(async (context, next) =>
     catch (DbUpdateConcurrencyException)
     {
         await Results.Problem(statusCode: 409, detail: "Тикет изменился. Обновите карточку.")
+            .ExecuteAsync(context);
+    }
+    catch (KeyNotFoundException error)
+    {
+        await Results.Problem(statusCode: 404, detail: error.Message).ExecuteAsync(context);
+    }
+    catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+    {
+        await Results.Problem(statusCode: 409, detail: "Запись с такими уникальными данными уже существует.")
             .ExecuteAsync(context);
     }
 });

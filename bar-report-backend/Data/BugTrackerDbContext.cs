@@ -1,4 +1,5 @@
 using System.Text.Json;
+using bar_report_backend.Data.Authentication;
 using bar_report_backend.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -8,6 +9,7 @@ namespace bar_report_backend.Data;
 public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) : DbContext(options)
 {
     public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
     public DbSet<Tester> Testers => Set<Tester>();
     public DbSet<SoftwareManager> SoftwareManagers => Set<SoftwareManager>();
     public DbSet<TeamLead> TeamLeads => Set<TeamLead>();
@@ -24,6 +26,17 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.HasSequence<long>("TicketNumbers");
+
+        modelBuilder.Entity<UserAccount>(entity =>
+        {
+            entity.HasKey(account => account.EmployeeId);
+            entity.HasIndex(account => account.NormalizedLogin).IsUnique();
+            entity.Property(account => account.SecurityStamp).IsConcurrencyToken();
+            entity.HasOne(account => account.Employee).WithOne().HasForeignKey<UserAccount>(account => account.EmployeeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<Employee>(entity =>
         {
             entity.HasKey(x => x.Id);
@@ -118,7 +131,7 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
         modelBuilder.Entity<WorkReport>(entity =>
         {
             entity.HasKey(x => x.Id);
-            entity.HasOne<BugTicket>().WithMany(x => x.WorkReports)
+            entity.HasOne<BugTicket>().WithMany(x => x.Reports)
                 .HasForeignKey("BugTicketId").IsRequired().OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(x => x.SubmittedBy).WithMany().HasForeignKey("SubmittedById")
                 .IsRequired().OnDelete(DeleteBehavior.Restrict);

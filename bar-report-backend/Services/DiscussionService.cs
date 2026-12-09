@@ -8,14 +8,14 @@ namespace bar_report_backend.Services;
 public sealed class DiscussionService(TicketChanges changes, CommentRepository comments, AccessPolicy policy,
     AttachmentStore files, TimeProvider clock)
 {
-    public async Task<CommentDto> AddComment(Guid ticketId, CommentDraft draft, Guid actorId)
+    public async Task<Comment> AddComment(Guid ticketId, CommentDraft draft, Guid actorId)
     {
         var ticket = await changes.Get(ticketId);
         var author = await policy.RequireParticipant(actorId, ticket);
         return await Add(ticket, draft, author);
     }
 
-    internal async Task<CommentDto> Add(BugTicket ticket, CommentDraft draft, Employee author)
+    internal async Task<Comment> Add(BugTicket ticket, CommentDraft draft, Employee author)
     {
         var recipientId = draft.RecipientId;
         if (draft.ReplyToId is Guid parentId)
@@ -31,15 +31,14 @@ public sealed class DiscussionService(TicketChanges changes, CommentRepository c
             Author = author, Recipient = recipient, ReplyToId = draft.ReplyToId,
             Attachments = await Input.Attachments(draft.Attachments, files), CreatedAt = clock.GetUtcNow().UtcDateTime
         };
-        await changes.Save(ticket, author.Id, EventType.COMMENT_ADDED,
-            new { commentId = comment.Id, recipientId, comment.ReplyToId }, comment);
-        return CommentDto.From(comment);
+        await changes.Save(ticket, author.Id, comment: comment);
+        return comment;
     }
 
-    public async Task<IReadOnlyList<CommentDto>> ListComments(Guid ticketId, Guid actorId)
+    public async Task<IReadOnlyList<Comment>> ListComments(Guid ticketId, Guid actorId)
     {
         var ticket = await changes.Get(ticketId);
         await policy.RequireParticipant(actorId, ticket);
-        return (await comments.ListByTicket(ticketId)).OrderBy(c => c.CreatedAt).Select(CommentDto.From).ToList();
+        return (await comments.ListByTicket(ticketId)).OrderBy(c => c.CreatedAt).ToList();
     }
 }

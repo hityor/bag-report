@@ -8,10 +8,10 @@ namespace bar_report_backend.Controllers;
 public sealed class DiscussionController(DiscussionService discussion) : ApiControllerBase
 {
     [HttpPost]
-    public Task<CommentDto> AddComment(Guid ticketId, CommentDraft request) =>
-        discussion.AddComment(ticketId, request, ActorId);
+    public async Task<CommentDto> AddComment(Guid ticketId, CommentDraft request) =>
+        CommentDto.From(await discussion.AddComment(ticketId, request, ActorId));
 
     [HttpGet]
-    public Task<IReadOnlyList<CommentDto>> ListComments(Guid ticketId) =>
-        discussion.ListComments(ticketId, ActorId);
+    public async Task<IReadOnlyList<CommentDto>> ListComments(Guid ticketId) =>
+        (await discussion.ListComments(ticketId, ActorId)).Select(CommentDto.From).ToList();
 }

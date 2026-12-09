@@ -34,22 +34,15 @@ public sealed record ExtensionDto(Guid Id, Guid LeadId, string Reason, DateOnly 
 public sealed record TicketDto(Guid Id, string Number, string Title, Guid SoftwareId, MemberDto Reporter,
     Guid? TeamId, DateOnly? Deadline, BugStatus Status, string? OutcomeReason, FixOrder? FixOrder,
     DateTime CreatedAt, DateTime UpdatedAt, int Version, BugDetails Details, IReadOnlyList<MemberDto> Assignees,
-    Guid? CurrentReviewId, IReadOnlyList<ReportDto> WorkReports, IReadOnlyList<ExtensionDto> ExtensionRequests,
+    Guid? CurrentReviewId, IReadOnlyList<ReportDto> Reports, IReadOnlyList<ExtensionDto> ExtensionRequests,
     IReadOnlyList<TicketEvent> Events)
 {
     public static TicketDto From(BugTicket ticket) => new(ticket.Id, ticket.Number, ticket.Title,
         ticket.SoftwareId, MemberDto.From(ticket.Reporter), ticket.TeamId, ticket.Deadline, ticket.Status,
         ticket.OutcomeReason, ticket.FixOrder, ticket.CreatedAt, ticket.UpdatedAt, ticket.Version, ticket.Details,
         ticket.Assignees.Select(MemberDto.From).ToList(), ticket.CurrentReview?.Id,
-        ticket.WorkReports.OrderBy(r => r.SubmittedAt).Select(ReportDto.From).ToList(),
+        ticket.Reports.OrderBy(r => r.SubmittedAt).Select(ReportDto.From).ToList(),
         ticket.ExtensionRequests.OrderBy(r => r.RequestedAt).Select(r =>
             new ExtensionDto(r.Id, r.Lead.Id, r.Reason, r.ProposedDate, r.RequestedAt)).ToList(),
         ticket.Events.OrderBy(e => e.OccurredAt).ToList());
-}
-
-public sealed record SoftwareDto(Guid Id, string Name, string Description, string TimeZone, MemberDto Manager,
-    IReadOnlyList<Guid> TesterIds, IReadOnlyList<Guid> TeamIds)
-{
-    public static SoftwareDto From(Software project) => new(project.Id, project.Name, project.Description,
-        project.TimeZone, MemberDto.From(project.Manager), project.TesterIds, project.TeamIds);
 }

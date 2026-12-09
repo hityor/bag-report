@@ -8,17 +8,17 @@ namespace bar_report_backend.Controllers;
 public sealed class WorkController(WorkService work) : ApiControllerBase
 {
     [HttpPost("reports")]
-    public Task<CommentDto> SubmitReport(Guid ticketId, CommentDraft request) =>
-        work.SubmitReport(ticketId, request, ActorId);
+    public async Task<CommentDto> SubmitReport(Guid ticketId, CommentDraft request) =>
+        CommentDto.From(await work.SubmitReport(ticketId, request, ActorId));
 
     [HttpPost("blockers")]
-    public Task<CommentDto> ReportBlocker(Guid ticketId, ReasonRequest request) =>
-        work.ReportBlocker(ticketId, request.Reason, ActorId);
+    public async Task<CommentDto> ReportBlocker(Guid ticketId, ReasonRequest request) =>
+        CommentDto.From(await work.ReportBlocker(ticketId, request.Reason, ActorId));
 
     [HttpPost("delays")]
     public async Task<IActionResult> MarkDelay(Guid ticketId, DelayRequest request)
     {
-        await work.MarkDelay(ticketId, request, ActorId);
+        await work.MarkDelay(ticketId, request.Reason, request.ProposedDate, ActorId);
         return NoContent();
     }
 
@@ -30,8 +30,8 @@ public sealed class WorkController(WorkService work) : ApiControllerBase
     }
 
     [HttpPost("handoffs")]
-    public Task<ReportDto> ReadyForVerification(Guid ticketId, HandoffRequest request) =>
-        work.ReadyForVerification(ticketId, request, ActorId);
+    public async Task<ReportDto> ReadyForVerification(Guid ticketId, HandoffRequest request) =>
+        ReportDto.From(await work.ReadyForVerification(ticketId, request, ActorId));
 
     [HttpPost("verifications")]
     public async Task<IActionResult> RecordVerification(Guid ticketId, VerificationRequest request)

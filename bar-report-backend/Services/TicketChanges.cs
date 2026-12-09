@@ -1,5 +1,5 @@
 using System.Text.Json;
-using System.Transactions;
+using bar_report_backend.Data.Transactions;
 using bar_report_backend.Data.Entities;
 using bar_report_backend.Data.Notifications;
 using bar_report_backend.Data.Repositories;
@@ -7,7 +7,7 @@ using bar_report_backend.Data.Repositories;
 namespace bar_report_backend.Services;
 
 public sealed class TicketChanges(TicketRepository tickets, NotificationGateway notifications,
-    CommentRepository comments, TimeProvider clock)
+    CommentRepository comments, TimeProvider clock, UnitOfWork unitOfWork)
 {
     public async Task<BugTicket> Get(Guid id) =>
         await tickets.FindById(id) ?? throw ServiceException.Missing("Тикет не найден.");
@@ -24,35 +24,29 @@ public sealed class TicketChanges(TicketRepository tickets, NotificationGateway 
             throw ServiceException.Conflict("Тикет недоступен для работы команды в текущем статусе.");
     }
 
-    public async Task Save(BugTicket ticket, Guid actorId, EventType type, object changes, Comment? comment = null)
+    public async Task Save(BugTicket ticket, Guid actorId, EventType? type = null, object? changes = null,
+        Comment? comment = null)
     {
         var expectedVersion = ticket.Version;
         var now = clock.GetUtcNow().UtcDateTime;
-        var ticketEvent = new TicketEvent
+        TicketEvent? ticketEvent = type is EventType eventType ? new TicketEvent
         {
-            Id = Guid.NewGuid(), ActorId = actorId, Type = type, OccurredAt = now,
-            Changes = JsonSerializer.SerializeToElement(changes).Deserialize<Dictionary<string, JsonElement>>()!
-        };
-        ticket.Events.Add(ticketEvent);
+            Id = Guid.NewGuid(), ActorId = actorId, Type = eventType, OccurredAt = now,
+            Changes = JsonSerializer.SerializeToElement(changes ?? new { }).Deserialize<Dictionary<string, JsonElement>>()!
+        } : null;
+        if (ticketEvent is not null) ticket.Events.Add(ticketEvent);
         ticket.Version++;
         ticket.UpdatedAt = now;
 
-        using var transaction = new TransactionScope(TransactionScopeAsyncFlowOption.Enabled);
-        await tickets.Save(ticket, expectedVersion);
-        if (comment is not null) await comments.Save(ticket.Id, comment);
-        if (type != EventType.COMMENT_ADDED)
+        await unitOfWork.Execute(async () =>
         {
-            await notifications.Publish(ticket.Id, ticketEvent);
-        }
-        else if (comment?.Recipient is Employee recipient && recipient.Id != actorId)
-        {
-            await notifications.Notify(new Notification
+            await tickets.Save(ticket, expectedVersion);
+            if (comment is not null)
             {
-                Id = Guid.NewGuid(), RecipientId = recipient.Id, TicketId = ticket.Id,
-                Type = type, Title = $"Комментарий к {ticket.Number}", Body = comment.Body,
-                CreatedAt = now, TargetCommentId = comment.Id, TargetEventId = ticketEvent.Id
-            });
-        }
-        transaction.Complete();
+                ticket.Comments.Add(comment);
+                await comments.Save(ticket.Id, comment);
+            }
+            if (ticketEvent is not null) await notifications.Publish(ticket.Id, ticketEvent);
+        });
     }
 }

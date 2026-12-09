@@ -41,10 +41,13 @@ public sealed class WorkspaceService(AccessPolicy policy, SoftwareRepository sof
         return (await tickets.ListForMember(actorId, filter)).Select(TicketDto.From).ToList();
     }
 
-    public Task<IReadOnlyList<Notification>> ListNotifications(Guid actorId, NotificationFilter filter)
+    public async Task<IReadOnlyList<Notification>> ListNotifications(Guid actorId, NotificationFilter filter)
     {
         Input.Page(filter.Page, filter.PageSize);
-        return notifications.ListFor(actorId, filter);
+        var actor = await policy.GetEmployee(actorId);
+        var result = await notifications.ListFor(actorId, filter);
+        foreach (var notification in result) AccessPolicy.RequireRecipient(actor, notification);
+        return result;
     }
 
     public Task MarkNotificationRead(Guid id, Guid actorId) => notifications.MarkRead(id, actorId);

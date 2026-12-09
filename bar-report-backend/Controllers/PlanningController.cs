@@ -24,7 +24,7 @@ public sealed class PlanningController(PlanningService planning) : ApiController
     [HttpPut("fix-order")]
     public async Task<IActionResult> SetFixOrder(Guid ticketId, FixOrderRequest request)
     {
-        await planning.SetFixOrder(ticketId, request, ActorId);
+        await planning.SetFixOrder(ticketId, request.Rank, request.Reason, ActorId);
         return NoContent();
     }
 

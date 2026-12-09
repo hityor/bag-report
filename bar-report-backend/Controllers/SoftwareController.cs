@@ -1,3 +1,4 @@
+using bar_report_backend.Data.Entities;
 using bar_report_backend.Models;
 using bar_report_backend.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -8,8 +9,8 @@ namespace bar_report_backend.Controllers;
 public sealed class SoftwareController(SoftwareService software) : ApiControllerBase
 {
     [HttpPost]
-    public Task<SoftwareDto> AddSoftware(SoftwareRequest request) => software.AddSoftware(request, ActorId);
+    public Task<Software> AddSoftware(SoftwareRequest request) => software.AddSoftware(request, ActorId);
 
     [HttpGet]
-    public Task<IReadOnlyList<SoftwareDto>> ListSoftware() => software.ListFor(ActorId);
+    public Task<IReadOnlyList<Software>> ListSoftware() => software.ListFor(ActorId);
 }

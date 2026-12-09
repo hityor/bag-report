@@ -8,13 +8,13 @@ namespace bar_report_backend.Services;
 public sealed class WorkService(TicketChanges changes, AccessPolicy policy, TeamRepository teams,
     DiscussionService discussion, AttachmentStore files, TimeProvider clock)
 {
-    public Task<CommentDto> SubmitReport(Guid ticketId, CommentDraft draft, Guid actorId) =>
+    public Task<Comment> SubmitReport(Guid ticketId, CommentDraft draft, Guid actorId) =>
         AddDeveloperComment(ticketId, draft, actorId);
 
-    public Task<CommentDto> ReportBlocker(Guid ticketId, string reason, Guid actorId) =>
+    public Task<Comment> ReportBlocker(Guid ticketId, string reason, Guid actorId) =>
         AddDeveloperComment(ticketId, new CommentDraft(reason), actorId);
 
-    private async Task<CommentDto> AddDeveloperComment(Guid ticketId, CommentDraft draft, Guid actorId)
+    private async Task<Comment> AddDeveloperComment(Guid ticketId, CommentDraft draft, Guid actorId)
     {
         var ticket = await changes.Get(ticketId);
         var developer = await policy.RequireRole<Developer>(actorId, ticket.SoftwareId);
@@ -32,34 +32,31 @@ public sealed class WorkService(TicketChanges changes, AccessPolicy policy, Team
         return (ticket, team.Lead);
     }
 
-    public async Task MarkDelay(Guid ticketId, DelayRequest input, Guid actorId)
+    public async Task MarkDelay(Guid ticketId, string reason, DateOnly proposedDate, Guid actorId)
     {
         var (ticket, lead) = await GetTeamWork(ticketId, actorId);
         var project = await policy.GetSoftware(ticket.SoftwareId);
-        var reason = Input.Text(input.Reason, "Причина задержки");
-        if (input.ProposedDate < Input.Today(project, clock) || input.ProposedDate <= ticket.Deadline)
+        reason = Input.Text(reason, "Причина задержки");
+        if (proposedDate < Input.Today(project, clock) || proposedDate <= ticket.Deadline)
             throw ServiceException.Invalid("Предложите непрошедшую дату позже действующего дедлайна.");
         var request = new ExtensionRequest
         {
-            Id = Guid.NewGuid(), Lead = lead, Reason = reason, ProposedDate = input.ProposedDate,
+            Id = Guid.NewGuid(), Lead = lead, Reason = reason, ProposedDate = proposedDate,
             RequestedAt = clock.GetUtcNow().UtcDateTime
         };
+        ticket.RecordDelay(reason, proposedDate);
         ticket.ExtensionRequests.Add(request);
-        ticket.Status = BugStatus.DELAYED;
-        ticket.OutcomeReason = reason;
-        await changes.Save(ticket, actorId, EventType.DELAY_REPORTED,
-            new { requestId = request.Id, reason, input.ProposedDate });
+        await changes.Save(ticket, actorId);
     }
 
     public async Task MarkFailed(Guid ticketId, string reason, Guid actorId)
     {
         var (ticket, _) = await GetTeamWork(ticketId, actorId);
-        ticket.OutcomeReason = Input.Text(reason, "Причина неудачи");
-        ticket.Status = BugStatus.FAILED;
-        await changes.Save(ticket, actorId, EventType.FIX_FAILED, new { reason = ticket.OutcomeReason });
+        ticket.MarkFailed(Input.Text(reason, "Причина неудачи"));
+        await changes.Save(ticket, actorId);
     }
 
-    public async Task<ReportDto> ReadyForVerification(Guid ticketId, HandoffRequest input, Guid actorId)
+    public async Task<WorkReport> ReadyForVerification(Guid ticketId, HandoffRequest input, Guid actorId)
     {
         var (ticket, lead) = await GetTeamWork(ticketId, actorId);
         if (ticket.Assignees.Count == 0) throw ServiceException.Conflict("Сначала назначьте исполнителей.");
@@ -72,12 +69,9 @@ public sealed class WorkService(TicketChanges changes, AccessPolicy policy, Team
             ReleaseVersion = Input.Text(input.ReleaseVersion, "Версия ПО"), CommitLinks = input.CommitLinks.ToList(),
             SubmittedAt = clock.GetUtcNow().UtcDateTime
         };
-        ticket.WorkReports.Add(report);
-        ticket.CurrentReview = report;
-        ticket.Status = BugStatus.READY_FOR_REVIEW;
-        ticket.OutcomeReason = null;
-        await changes.Save(ticket, actorId, EventType.READY_FOR_REVIEW, new { reportId = report.Id, report.ReleaseVersion });
-        return ReportDto.From(report);
+        ticket.ReadyForVerification(report);
+        await changes.Save(ticket, actorId, EventType.HANDED_OFF, new { reportId = report.Id, report.ReleaseVersion });
+        return report;
     }
 
     public async Task RecordVerification(Guid ticketId, VerificationRequest input, Guid actorId)
@@ -90,15 +84,13 @@ public sealed class WorkService(TicketChanges changes, AccessPolicy policy, Team
             throw ServiceException.Conflict("Эта передача больше не ожидает проверки.");
         var passed = input.Passed ?? throw ServiceException.Invalid("Укажите результат проверки.");
         var details = passed ? input.Details?.Trim() : Input.Text(input.Details, "Описание оставшейся ошибки");
-        report.Verification = new Verification
+        var verification = new Verification
         {
             Id = Guid.NewGuid(), Tester = tester, Passed = passed, Details = details,
             CheckedAt = clock.GetUtcNow().UtcDateTime, Attachments = await Input.Attachments(input.Attachments, files)
         };
-        ticket.Status = passed ? BugStatus.CLOSED : BugStatus.REWORK;
-        ticket.OutcomeReason = details;
-        ticket.CurrentReview = null;
-        await changes.Save(ticket, actorId, passed ? EventType.VERIFICATION_PASSED : EventType.VERIFICATION_FAILED,
-            new { reportId = report.Id, verificationId = report.Verification.Id, details });
+        ticket.ApplyVerification(verification);
+        await changes.Save(ticket, actorId, EventType.REVIEW_RECORDED,
+            new { reportId = report.Id, verificationId = verification.Id, passed, details });
     }
 }

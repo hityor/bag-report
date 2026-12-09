@@ -11,7 +11,7 @@ public sealed class BugReportController(BugReportService bugs) : ApiControllerBa
     public async Task<ActionResult<TicketDto>> Create(CreateBugRequest request)
     {
         var ticket = await bugs.CreateBug(request, ActorId);
-        return CreatedAtAction(nameof(Get), new { ticketId = ticket.Id }, ticket);
+        return CreatedAtAction(nameof(Get), new { ticketId = ticket.Id }, TicketDto.From(ticket));
     }
 
     [HttpGet("{ticketId:guid}")]
