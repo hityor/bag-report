@@ -1,10 +1,10 @@
-using bar_report_backend.Data.Entities;
-
 namespace bar_report_backend.Data.Storage;
 
 public interface AttachmentStore
-{    
-    Task<AttachmentRef> Save(Stream content, string fileName, string mediaType);
+{
+    Task<bool> TrySave(Guid id, ReadOnlyMemory<byte> content, CancellationToken cancellationToken);
 
-    Task<Stream?> Find(AttachmentRef reference);
+    Stream? Open(Guid id);
+
+    Task Delete(Guid id);
 }

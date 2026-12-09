@@ -116,19 +116,27 @@ internal static class Checks
         That(numbers.Distinct().Count() == numbers.Length, "Parallel number reservation produced duplicates");
         var attachment = await InScope(provider, async services =>
         {
-            var store = services.GetRequiredService<AttachmentStore>();
+            var attachments = services.GetRequiredService<AttachmentService>();
             await using var source = new MemoryStream("file contents"u8.ToArray());
-            var file = await store.Save(source, "screen.txt", "text/plain");
-            await using var loaded = await store.Find(file);
-            That(loaded is not null && loaded.Length == file.SizeBytes, "Attachment round trip failed");
-            That(await store.Find(file with { Uri = new Uri("attachments/../../outside", UriKind.Relative) }) is null, "Traversal reference accepted");
-            That(await store.Find(file with { Uri = new Uri("file:///outside") }) is null, "Absolute file URI accepted");
+            var file = await attachments.Upload(fixture.Project.Id, fixture.Tester.Id, source, "screen.txt", "text/plain", default);
+            That(AttachmentUpload.TryGetId(file.Uri, out var id), "Attachment ID missing");
+            var downloaded = await attachments.Download(id, fixture.Tester.Id);
+            await using var loaded = downloaded.Content;
+            That(loaded.Length == file.SizeBytes, "Attachment round trip failed");
+            That((await Throws<ServiceException>(() => attachments.Download(id, fixture.Manager.Id))).StatusCode == 404,
+                "Another project member could access the pending upload");
+            await Throws<ServiceException>(() => attachments.Resolve([file], fixture.Project.Id, fixture.Manager.Id));
+            await Throws<ServiceException>(() => attachments.Resolve(
+                [file with { Uri = new Uri("attachments/../../outside", UriKind.Relative) }], fixture.Project.Id, fixture.Tester.Id));
+            await Throws<ServiceException>(() => attachments.Resolve([file with { Uri = new Uri("file:///outside") }],
+                fixture.Project.Id, fixture.Tester.Id));
             return file;
         });
         var ticketId = await InScope(provider, async services =>
         {
             var request = new CreateBugRequest(fixture.Project.Id, "Ошибка 50%_ в форме", new BugDetailsRequest(
-                "Description", "Expected", "Actual", Priority.HIGH, ["Open", "Click"], [attachment with { }]));
+                "Description", "Expected", "Actual", Priority.HIGH, ["Open", "Click"],
+                [attachment with { FileName = "ignored.txt", SizeBytes = 123 }]));
             var ticket = await services.GetRequiredService<BugReportService>().CreateBug(request, fixture.Tester.Id);
             That(ticket.Events.Count == 0, "Creation invented an event");
             return ticket.Id;
@@ -147,18 +155,26 @@ internal static class Checks
             var ticket = (await repository.FindById(ticketId))!;
             That(ticket.Status == BugStatus.IN_PROGRESS && ticket.Assignees.Single().Id == fixture.Developer.Id, "Ticket assignments did not persist");
             That(ticket.Details.Attachments.Single().Uri == attachment.Uri && ticket.Events.Count == 3, "Details or events lost");
+            That(ticket.Details.Attachments.Single().FileName == attachment.FileName, "Untrusted attachment metadata was stored");
             That((await repository.ListForMember(fixture.Developer.Id, new TicketFilter { Search = "ошибка 50%_" })).Single().Id == ticketId, "Case-insensitive literal search failed");
             That((await repository.ListForMember(fixture.Tester.Id, new TicketFilter { Status = BugStatus.IN_PROGRESS, Priority = Priority.HIGH, TeamId = fixture.Team.Id })).Count == 1, "Ticket filters failed");
             That((await repository.ListForMember(fixture.Outsider.Id, new TicketFilter())).Count == 0, "Foreign tickets leaked");
             That((await repository.ListForMember(fixture.Tester.Id, new TicketFilter { Page = 2, PageSize = 1 })).Count == 0, "Paging failed");
         });
-        await InScope(provider, async services =>
+        var reportAttachment = await InScope(provider, async services =>
         {
+            var attachments = services.GetRequiredService<AttachmentService>();
+            await using var source = new MemoryStream("report file"u8.ToArray());
+            var file = await attachments.Upload(fixture.Project.Id, fixture.Developer.Id, source, "report.txt", "text/plain", default);
             var work = services.GetRequiredService<WorkService>();
-            var comment = await work.SubmitReport(ticketId, new CommentDraft("Progress", Attachments: [attachment with { }]), fixture.Developer.Id);
+            var comment = await work.SubmitReport(ticketId, new CommentDraft("Progress", Attachments: [file]), fixture.Developer.Id);
             That(comment.Recipient?.Id == fixture.Lead.Id, "Developer report recipient incorrect");
+            var notification = (await services.GetRequiredService<NotificationGateway>().ListFor(fixture.Lead.Id,
+                new NotificationFilter { Type = EventType.COMMENT_ADDRESSED })).Single();
+            That(notification.TargetCommentId == comment.Id && notification.TicketId == ticketId, "Missing report notification link");
             await work.MarkDelay(ticketId, "Need time", new DateOnly(2026, 12, 22), fixture.Lead.Id);
             await work.MarkFailed(ticketId, "Blocked", fixture.Lead.Id);
+            return file;
         });
         var reportId = await InScope(provider, async services =>
         {
@@ -166,12 +182,18 @@ internal static class Checks
             That(ticket.ExtensionRequests.Single().ProposedDate == new DateOnly(2026, 12, 22)
                 && ticket.Deadline == new DateOnly(2026, 12, 20) && ticket.Events.Count == 3, "Delay or failure history incorrect");
             var comments = await services.GetRequiredService<CommentRepository>().ListByTicket(ticketId);
-            That(comments.Single().Attachments.Single().Uri == attachment.Uri, "Comment attachment lost");
+            That(comments.Single().Attachments.Single().Uri == reportAttachment.Uri, "Comment attachment lost");
             return (await services.GetRequiredService<WorkService>().ReadyForVerification(ticketId,
                 new HandoffRequest("Fixed", "1.0", [new Uri("https://example.test/commit/1")]), fixture.Lead.Id)).Id;
         });
-        await InScope(provider, services => services.GetRequiredService<WorkService>().RecordVerification(ticketId,
-            new VerificationRequest(reportId, false, "Still broken", [attachment with { }]), fixture.Tester.Id));
+        await InScope(provider, async services =>
+        {
+            await using var source = new MemoryStream("verification file"u8.ToArray());
+            var file = await services.GetRequiredService<AttachmentService>().Upload(
+                fixture.Project.Id, fixture.Tester.Id, source, "check.txt", "text/plain", default);
+            await services.GetRequiredService<WorkService>().RecordVerification(ticketId,
+                new VerificationRequest(reportId, false, "Still broken", [file]), fixture.Tester.Id);
+        });
         var report2 = await InScope(provider, async services =>
         {
             var ticket = (await services.GetRequiredService<TicketRepository>().FindById(ticketId))!;
@@ -200,6 +222,7 @@ internal static class Checks
         await Detached(provider, ticketId);
         await Rollback(provider, fixture);
         await Sorting(provider, fixture);
+        await CheckAttachmentsAndReplies(provider, fixture, ticketId, attachment);
         await InScope(provider, async services =>
         {
             var createdProject = await services.GetRequiredService<SoftwareService>().AddSoftware(
@@ -221,6 +244,68 @@ internal static class Checks
             That(duplicate.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }, "Email uniqueness missing");
         });
     }
+
+    private static Task CheckAttachmentsAndReplies(ServiceProvider provider, CheckData fixture, Guid ticketId, AttachmentRef attachment) =>
+        InScope(provider, async services =>
+        {
+            var software = services.GetRequiredService<SoftwareService>();
+            var teams = await software.ListTeams(fixture.Project.Id, fixture.Lead.Id);
+            That(teams.Count == 2 && teams.All(team => team.Lead.Id == fixture.Lead.Id
+                && team.Developers.Single().Id == fixture.Developer.Id), "Incorrect team roster");
+            That((await Throws<ServiceException>(() => software.ListTeams(fixture.Project.Id, fixture.Outsider.Id))).StatusCode == 403,
+                "Foreign team roster leaked");
+
+            var attachments = services.GetRequiredService<AttachmentService>();
+            That(AttachmentUpload.TryGetId(attachment.Uri, out var linkedId), "Linked attachment ID missing");
+            await using var linked = (await attachments.Download(linkedId, fixture.Manager.Id)).Content;
+            await Throws<ServiceException>(() => attachments.Download(linkedId, fixture.Outsider.Id));
+            await Throws<ServiceException>(() => attachments.Resolve([attachment], fixture.Project.Id, fixture.Tester.Id));
+            await using var oversized = new MemoryStream(new byte[AttachmentStorageSettings.MaxFileBytes + 1]);
+            That((await Throws<ServiceException>(() => attachments.Upload(fixture.Project.Id, fixture.Tester.Id,
+                oversized, "big.log", null, default))).StatusCode == 413, "File size limit failed");
+
+            await using var abandoned = new MemoryStream("abandoned"u8.ToArray());
+            var pending = await attachments.Upload(fixture.Project.Id, fixture.Tester.Id, abandoned, "draft.txt", null, default);
+            That(AttachmentUpload.TryGetId(pending.Uri, out var pendingId), "Pending attachment ID missing");
+            var db = services.GetRequiredService<BugTrackerDbContext>();
+            var clock = services.GetRequiredService<TimeProvider>();
+            await db.AttachmentUploads.Where(upload => upload.Id == pendingId || upload.Id == linkedId)
+                .ExecuteUpdateAsync(update => update.SetProperty(upload => upload.ExpiresAt, clock.GetUtcNow().AddHours(-1)));
+            await attachments.RemoveExpired(default);
+            var files = services.GetRequiredService<AttachmentStore>();
+            That(files.Open(pendingId) is null && !await db.AttachmentUploads.AnyAsync(upload => upload.Id == pendingId),
+                "Expired temporary upload survived cleanup");
+            await using var persisted = (await attachments.Download(linkedId, fixture.Manager.Id)).Content;
+
+            var legacyId = Guid.NewGuid();
+            That(await files.TrySave(legacyId, "legacy"u8.ToArray(), default), "Could not prepare a legacy file");
+            var legacy = new AttachmentRef
+            {
+                Uri = AttachmentUpload.ReferenceUri(legacyId), FileName = "legacy.txt", MediaType = "text/plain", SizeBytes = 6
+            };
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "BugTickets_Attachments" ("Id", "BugTicketId", "Uri", "FileName", "MediaType", "SizeBytes")
+                VALUES ({Guid.NewGuid()}, {ticketId}, {legacy.Uri.OriginalString}, {legacy.FileName}, {legacy.MediaType}, {legacy.SizeBytes})
+                """);
+            var legacyDownload = await attachments.Download(legacyId, fixture.Manager.Id);
+            await using var legacyStream = legacyDownload.Content;
+            That(legacyStream.Length == legacy.SizeBytes && legacyDownload.Reference.FileName == legacy.FileName,
+                "Existing attachment no longer downloads");
+            await Throws<ServiceException>(() => attachments.Download(legacyId, fixture.Outsider.Id));
+
+            var discussion = services.GetRequiredService<DiscussionService>();
+            var parent = await discussion.AddComment(ticketId, new CommentDraft("Directed comment", fixture.Manager.Id), fixture.Tester.Id);
+            var reply = await discussion.AddComment(ticketId, new CommentDraft("Reply", fixture.Manager.Id, parent.Id), fixture.Manager.Id);
+            await discussion.AddComment(ticketId, new CommentDraft("Public comment"), fixture.Manager.Id);
+            var notifications = services.GetRequiredService<NotificationGateway>();
+            var note = (await notifications.ListFor(fixture.Manager.Id,
+                new NotificationFilter { Type = EventType.COMMENT_ADDRESSED })).Single();
+            That(note.TargetCommentId == parent.Id && note.TargetEventId is null, "Incorrect addressed comment target");
+            note = (await notifications.ListFor(fixture.Tester.Id,
+                new NotificationFilter { Type = EventType.COMMENT_REPLIED })).Single();
+            That(note.TargetCommentId == reply.Id && note.TargetEventId is null && reply.Recipient?.Id == fixture.Tester.Id,
+                "Reply notification did not target the parent author");
+        });
 
     private static async Task Concurrency(ServiceProvider provider, Guid ticketId)
     {
@@ -244,10 +329,20 @@ internal static class Checks
         {
             var db = services.GetRequiredService<BugTrackerDbContext>();
             var changes = new TicketChanges(services.GetRequiredService<TicketRepository>(), new FailingNotifications(),
-                services.GetRequiredService<CommentRepository>(), services.GetRequiredService<TimeProvider>(), services.GetRequiredService<UnitOfWork>());
+                services.GetRequiredService<CommentRepository>(), services.GetRequiredService<TimeProvider>(),
+                services.GetRequiredService<UnitOfWork>(), services.GetRequiredService<AttachmentService>());
             var ticket = await changes.Get(id);
             ticket.AssignTeam((await services.GetRequiredService<TeamRepository>().FindById(fixture.Team.Id))!);
             await Throws<CheckFailure>(() => changes.Save(ticket, fixture.Manager.Id, EventType.TEAM_ASSIGNED, new { teamId = fixture.Team.Id }));
+            var cleanTicket = await changes.Get(id);
+            var comment = new Comment
+            {
+                Id = Guid.NewGuid(), Author = (await db.Employees.FindAsync(fixture.Manager.Id))!,
+                Recipient = cleanTicket.Reporter, Body = "Rollback comment",
+                CreatedAt = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime
+            };
+            await Throws<CheckFailure>(() => changes.Save(cleanTicket, fixture.Manager.Id, comment: comment));
+            That(!(await services.GetRequiredService<CommentRepository>().ListByTicket(id)).Any(), "Notification failure committed the comment");
         });
         await InScope(provider, async services =>
         {

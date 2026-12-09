@@ -84,6 +84,54 @@ namespace bar_report_backend.Data.Migrations
                     b.ToTable("UserAccounts");
                 });
 
+            modelBuilder.Entity("bar_report_backend.Data.Entities.AttachmentUpload", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("DiscussionOnly")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(127)
+                        .HasColumnType("character varying(127)");
+
+                    b.Property<int>("SizeBytes")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SoftwareId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UploaderId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasFilter("\"TicketId\" IS NULL");
+
+                    b.HasIndex("SoftwareId");
+
+                    b.HasIndex("TicketId");
+
+                    b.HasIndex("UploaderId");
+
+                    b.ToTable("AttachmentUploads");
+                });
+
             modelBuilder.Entity("bar_report_backend.Data.Entities.BugTicket", b =>
                 {
                     b.Property<Guid>("Id")
@@ -546,6 +594,26 @@ namespace bar_report_backend.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Employee");
+                });
+
+            modelBuilder.Entity("bar_report_backend.Data.Entities.AttachmentUpload", b =>
+                {
+                    b.HasOne("bar_report_backend.Data.Entities.Software", null)
+                        .WithMany()
+                        .HasForeignKey("SoftwareId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("bar_report_backend.Data.Entities.BugTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("bar_report_backend.Data.Entities.Employee", null)
+                        .WithMany()
+                        .HasForeignKey("UploaderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("bar_report_backend.Data.Entities.BugTicket", b =>

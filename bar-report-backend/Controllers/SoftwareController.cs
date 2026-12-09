@@ -13,4 +13,7 @@ public sealed class SoftwareController(SoftwareService software) : ApiController
 
     [HttpGet]
     public Task<IReadOnlyList<Software>> ListSoftware() => software.ListFor(ActorId);
+
+    [HttpGet("{softwareId:guid}/teams")]
+    public Task<IReadOnlyList<TeamDto>> ListTeams(Guid softwareId) => software.ListTeams(softwareId, ActorId);
 }

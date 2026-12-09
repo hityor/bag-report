@@ -1,11 +1,13 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using bar_report_backend.Controllers;
 using bar_report_backend.Data;
 using bar_report_backend.Services;
 using bar_report_backend.Services.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,10 +42,16 @@ builder.Services.AddRateLimiter(options =>
         {
             PermitLimit = 10, Window = TimeSpan.FromMinutes(1), QueueLimit = 0, AutoReplenishment = true
         }));
+    options.AddConcurrencyLimiter(AttachmentController.UploadLimiter, limit =>
+    {
+        limit.PermitLimit = 4;
+        limit.QueueLimit = 0;
+    });
 });
 builder.Services.AddAuthorization();
 builder.Services.AddBugTrackerPersistence(builder.Configuration, builder.Environment.ContentRootPath);
 builder.Services.AddBugTrackerApplication();
+builder.Services.AddHostedService<AttachmentCleanup>();
 
 var app = builder.Build();
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))

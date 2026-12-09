@@ -23,10 +23,22 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
     public DbSet<Comment> Comments => Set<Comment>();
     public DbSet<TicketEvent> TicketEvents => Set<TicketEvent>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<AttachmentUpload> AttachmentUploads => Set<AttachmentUpload>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasSequence<long>("TicketNumbers");
+
+        modelBuilder.Entity<AttachmentUpload>(entity =>
+        {
+            entity.HasKey(upload => upload.Id);
+            entity.Property(upload => upload.FileName).HasMaxLength(255);
+            entity.Property(upload => upload.MediaType).HasMaxLength(127);
+            entity.HasIndex(upload => upload.ExpiresAt).HasFilter("\"TicketId\" IS NULL");
+            entity.HasOne<Employee>().WithMany().HasForeignKey(upload => upload.UploaderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Software>().WithMany().HasForeignKey(upload => upload.SoftwareId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<BugTicket>().WithMany().HasForeignKey(upload => upload.TicketId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<UserAccount>(entity =>
         {

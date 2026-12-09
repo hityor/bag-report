@@ -17,6 +17,7 @@ public static class ApplicationRegistration
         services.AddScoped<AccountProvisioner>();
         services.AddScoped<ApplicationCookieEvents>();
         services.AddScoped<AccessPolicy>();
+        services.AddScoped<AttachmentService>();
         services.AddScoped<TicketChanges>();
         services.AddScoped<BugReportService>();
         services.AddScoped<PlanningService>();

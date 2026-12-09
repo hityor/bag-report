@@ -1,24 +1,24 @@
 using bar_report_backend.Data.Entities;
 using bar_report_backend.Data.Repositories;
-using bar_report_backend.Data.Storage;
 using bar_report_backend.Models;
 
 namespace bar_report_backend.Services;
 
 public sealed class BugReportService(TicketRepository tickets, AccessPolicy policy, TicketChanges changes,
-    AttachmentStore files, TimeProvider clock)
+    AttachmentService attachments, TimeProvider clock)
 {
     public async Task<BugTicket> CreateBug(CreateBugRequest input, Guid actorId)
     {
         var reporter = await policy.RequireRole<Tester>(actorId, input.SoftwareId);
         var (title, details) = ValidateRequiredFields(input);
-        var validated = details with { Attachments = await ValidateAttachments(input.Details.Attachments) };
+        var files = await attachments.Resolve(input.Details.Attachments, input.SoftwareId, actorId);
+        var validated = details with { Attachments = files };
         var ticket = new BugTicket
         {
             Id = Guid.NewGuid(), Number = await tickets.NextNumber(), Title = title, Details = validated,
             Reporter = reporter, SoftwareId = input.SoftwareId, CreatedAt = clock.GetUtcNow().UtcDateTime
         };
-        await changes.Save(ticket, actorId);
+        await changes.Save(ticket, actorId, attachmentClaims: files);
         return ticket;
     }
 
@@ -37,9 +37,6 @@ public sealed class BugReportService(TicketRepository tickets, AccessPolicy poli
             ReproductionSteps = details.ReproductionSteps.Select(step => Input.Text(step, "Шаг воспроизведения")).ToList()
         });
     }
-
-    private Task<List<AttachmentRef>> ValidateAttachments(IReadOnlyList<AttachmentRef>? references) =>
-        Input.Attachments(references, files);
 
     public async Task<TicketDto> Get(Guid ticketId, Guid actorId)
     {

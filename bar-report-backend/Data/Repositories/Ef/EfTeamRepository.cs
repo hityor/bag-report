@@ -8,6 +8,10 @@ public sealed class EfTeamRepository(BugTrackerDbContext db) : TeamRepository
     public Task<Team?> FindById(Guid id) => db.Teams.Include(team => team.Lead).Include(team => team.Developers)
         .AsSplitQuery().SingleOrDefaultAsync(team => team.Id == id);
 
+    public async Task<IReadOnlyList<Team>> ListByIds(IReadOnlyCollection<Guid> ids) =>
+        await db.Teams.Where(team => ids.Contains(team.Id)).Include(team => team.Lead).Include(team => team.Developers)
+            .OrderBy(team => team.Name).ThenBy(team => team.Id).AsNoTrackingWithIdentityResolution().AsSplitQuery().ToListAsync();
+
     public Task<bool> BelongsToSoftware(Guid teamId, Guid softwareId) => db.Software
         .AnyAsync(project => project.Id == softwareId && project.TeamIds.Contains(teamId)
             && db.Teams.Any(team => team.Id == teamId));

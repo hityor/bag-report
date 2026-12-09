@@ -27,7 +27,12 @@ public static class PersistenceRegistration
         services.AddScoped<NotificationGateway, EfNotificationGateway>();
         var attachments = configuration["Storage:AttachmentsPath"] ?? "App_Data/attachments";
         var root = Path.GetFullPath(attachments, contentRoot);
-        services.AddSingleton<AttachmentStore>(_ => new FileAttachmentStore(root));
+        var quota = configuration.GetValue("Storage:AttachmentsQuotaBytes", AttachmentStorageSettings.DefaultQuotaBytes);
+        var lifetime = configuration.GetValue("Storage:AttachmentUploadLifetimeHours", AttachmentStorageSettings.DefaultLifetimeHours);
+        if (quota <= 0 || lifetime <= 0)
+            throw new InvalidOperationException("Квота вложений и срок хранения временных загрузок должны быть положительными.");
+        services.AddSingleton(new AttachmentStorageSettings(quota, TimeSpan.FromHours(lifetime)));
+        services.AddSingleton<AttachmentStore>(_ => new FileAttachmentStore(root, quota));
         return services;
     }
 }

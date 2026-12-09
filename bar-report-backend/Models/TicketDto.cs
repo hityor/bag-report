@@ -7,6 +7,13 @@ public sealed record MemberDto(Guid Id, string FirstName, string LastName)
     public static MemberDto From(Employee member) => new(member.Id, member.FirstName, member.LastName);
 }
 
+public sealed record TeamDto(Guid Id, string Name, MemberDto Lead, IReadOnlyList<MemberDto> Developers)
+{
+    public static TeamDto From(Team team) => new(team.Id, team.Name, MemberDto.From(team.Lead),
+        team.Developers.OrderBy(member => member.LastName).ThenBy(member => member.FirstName).ThenBy(member => member.Id)
+            .Select(MemberDto.From).ToList());
+}
+
 public sealed record CommentDto(Guid Id, MemberDto Author, Guid? RecipientId, Guid? ReplyToId,
     string Body, DateTime CreatedAt, IReadOnlyList<AttachmentRef> Attachments)
 {

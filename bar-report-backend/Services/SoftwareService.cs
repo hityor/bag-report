@@ -5,7 +5,7 @@ using bar_report_backend.Models;
 
 namespace bar_report_backend.Services;
 
-public sealed class SoftwareService(SoftwareRepository software, AccessPolicy policy, UnitOfWork unitOfWork)
+public sealed class SoftwareService(SoftwareRepository software, TeamRepository teams, AccessPolicy policy, UnitOfWork unitOfWork)
 {
     public async Task<Software> AddSoftware(SoftwareRequest input, Guid actorId)
     {
@@ -31,4 +31,11 @@ public sealed class SoftwareService(SoftwareRepository software, AccessPolicy po
     }
 
     public Task<IReadOnlyList<Software>> ListFor(Guid actorId) => software.ListFor(actorId);
+
+    public async Task<IReadOnlyList<TeamDto>> ListTeams(Guid softwareId, Guid actorId)
+    {
+        await policy.RequireSoftwareMember(actorId, softwareId);
+        var project = await policy.GetSoftware(softwareId);
+        return (await teams.ListByIds(project.TeamIds)).Select(TeamDto.From).ToList();
+    }
 }

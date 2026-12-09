@@ -1,63 +1,76 @@
-using bar_report_backend.Data.Entities;
-
 namespace bar_report_backend.Data.Storage;
 
 public sealed class FileAttachmentStore : AttachmentStore
 {
     private readonly string root;
+    private readonly long quotaBytes;
+    private readonly SemaphoreSlim writes = new(1);
 
-    public FileAttachmentStore(string rootPath)
+    public FileAttachmentStore(string rootPath, long quotaBytes)
     {
         root = Path.GetFullPath(rootPath);
+        this.quotaBytes = quotaBytes;
         Directory.CreateDirectory(root);
     }
 
-    public async Task<AttachmentRef> Save(Stream content, string fileName, string mediaType)
+    public async Task<bool> TrySave(Guid id, ReadOnlyMemory<byte> content, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(content);
-        if (string.IsNullOrWhiteSpace(fileName) || string.IsNullOrWhiteSpace(mediaType))
-            throw new ArgumentException("Укажите имя файла и тип содержимого.");
-        var name = Path.GetFileName(fileName.Replace('\\', '/'));
-        if (string.IsNullOrWhiteSpace(name) || name is "." or "..") throw new ArgumentException("Некорректное имя файла.");
-        var id = Guid.NewGuid().ToString("N");
-        var path = Path.Combine(root, id);
-        var created = false;
+        if (content.Length > AttachmentStorageSettings.MaxFileBytes)
+            throw new ArgumentOutOfRangeException(nameof(content));
+
+        await writes.WaitAsync(cancellationToken);
         try
         {
-            await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true);
-            created = true;
-            var buffer = new byte[81920];
-            long size = 0;
-            int read;
-            while ((read = await content.ReadAsync(buffer)) != 0)
+            var remaining = quotaBytes - ReservedBytes(content.Length);
+            foreach (var file in new DirectoryInfo(root).EnumerateFiles())
             {
-                size += read;
-                if (size > int.MaxValue) throw new InvalidDataException("Размер вложения превышает диапазон SizeBytes.");
-                await target.WriteAsync(buffer.AsMemory(0, read));
+                if (Guid.TryParseExact(file.Name, "N", out _)) remaining -= ReservedBytes(file.Length);
+                if (remaining < 0) return false;
             }
-            return new AttachmentRef { FileName = name, MediaType = mediaType.Trim(), SizeBytes = (int)size,
-                Uri = new Uri($"attachments/{id}", UriKind.Relative) };
+            if (remaining < 0) return false;
+
+            var path = FilePath(id);
+            var created = false;
+            try
+            {
+                await using var target = new FileStream(path, FileMode.CreateNew, FileAccess.Write,
+                    FileShare.None, bufferSize: 65536, useAsync: true);
+                created = true;
+                await target.WriteAsync(content, cancellationToken);
+            }
+            catch
+            {
+                if (created) File.Delete(path);
+                throw;
+            }
+            return true;
         }
-        catch
+        finally
         {
-            if (created) File.Delete(path);
-            throw;
+            writes.Release();
         }
     }
 
-    public Task<Stream?> Find(AttachmentRef reference)
+    public Stream? Open(Guid id)
     {
-        var uri = reference.Uri;
-        if (uri.IsAbsoluteUri || !uri.OriginalString.StartsWith("attachments/", StringComparison.Ordinal)
-            || !Guid.TryParseExact(uri.OriginalString["attachments/".Length..], "N", out var id))
-            return Task.FromResult<Stream?>(null);
-        var path = Path.Combine(root, id.ToString("N"));
         try
         {
-            return Task.FromResult<Stream?>(new FileStream(path, FileMode.Open, FileAccess.Read,
-                FileShare.Read, 81920, useAsync: true));
+            return new FileStream(FilePath(id), FileMode.Open, FileAccess.Read,
+                FileShare.Read | FileShare.Delete, bufferSize: 65536, useAsync: true);
         }
-        catch (FileNotFoundException) { return Task.FromResult<Stream?>(null); }
-        catch (DirectoryNotFoundException) { return Task.FromResult<Stream?>(null); }
+        catch (FileNotFoundException) { return null; }
+        catch (DirectoryNotFoundException) { return null; }
     }
+
+    public async Task Delete(Guid id)
+    {
+        await writes.WaitAsync();
+        try { File.Delete(FilePath(id)); }
+        finally { writes.Release(); }
+    }
+
+    private string FilePath(Guid id) => Path.Combine(root, id.ToString("N"));
+
+    // Reserve space in 4 KiB blocks so uploads of tiny files also consume quota.
+    private static long ReservedBytes(long length) => (Math.Max(1, length) + 4095) / 4096 * 4096;
 }
