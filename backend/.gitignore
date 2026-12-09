@@ -1,0 +1,15 @@
+.vs/
+*.user
+*.suo
+*.rsuser
+*.userosscache
+*.sln.docstates
+
+[Bb]in/
+[Oo]bj/
+TestResults/
+
+.env
+.env.*
+!.env.example
+bar-report-backend/App_Data/
