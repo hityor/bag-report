@@ -19,8 +19,11 @@ export function projectSubtitle(projectId) {
   return `${projectOptions()[projectId]} · Веб-приложение`;
 }
 
-export function ticketHref(number) {
-  return `#ticket/${encodeURIComponent(number)}`;
+export function ticketHref(number, { eventId, commentId } = {}) {
+  const path = `#ticket/${encodeURIComponent(number)}`;
+  if (eventId) return path + '?event=' + encodeURIComponent(eventId);
+  if (commentId) return path + '?comment=' + encodeURIComponent(commentId);
+  return path;
 }
 
 function setBadge(badge, kind, value, labels) {

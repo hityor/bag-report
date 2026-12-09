@@ -21,6 +21,7 @@ let projectId = 'campus';
 let registeredTicketNumber;
 let createdProject;
 let pendingLink;
+let unmountNotifications;
 
 function ticketFromPath(path) {
   let number;
@@ -48,11 +49,19 @@ function updateAccount(currentUser) {
 }
 
 function renderRoute() {
-  renderScreen();
+  const target = renderScreen();
   mountBackLink(app, projectId);
+  if (target) {
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  }
+  return target;
 }
 
 function renderScreen() {
+  unmountNotifications?.();
+  unmountNotifications = undefined;
   ticketList.unmount();
   const currentUser = getCurrentUser();
   const canCreateTicket = currentUser.role === 'tester';
@@ -90,7 +99,7 @@ function renderScreen() {
 
   if (path === 'notifications') {
     history.replaceState({ ...history.state, notificationProject: projectId }, '');
-    mountNotifications(app, projectId, options[projectId]);
+    unmountNotifications = mountNotifications(app, projectId, options[projectId]);
     return;
   }
   if (path === 'projects/new') {
@@ -114,14 +123,15 @@ function renderScreen() {
 
   if (path === 'new') {
     if (canCreateTicket) {
-      mountNewTicket(app, projectId, onTicketCreated, currentUser.name);
+      mountNewTicket(app, projectId, onTicketCreated, currentUser);
       return;
     }
     history.replaceState(null, '', '#');
   }
 
   if (path.startsWith('ticket/')) {
-    const ticket = ticketFromPath(path);
+    const [ticketPath, search] = path.split('?');
+    const ticket = ticketFromPath(ticketPath);
     if (!ticket || !Object.hasOwn(options, ticket.softwareId)) {
       mountTicketNotFound(app, projectId);
       return;
@@ -129,11 +139,11 @@ function renderScreen() {
 
     projectId = ticket.softwareId;
     projectSelect.value = projectId;
-    mountTicketDetail(app, ticket, {
+    return mountTicketDetail(app, ticket, {
       user: currentUser,
       showRegistration: ticket.number === registeredTicketNumber,
+      target: new URLSearchParams(search),
     });
-    return;
   }
 
   ticketList.mount(app, projectId, canCreateTicket, currentUser.canRegisterSoftware);
@@ -189,7 +199,7 @@ window.addEventListener('hashchange', event => {
     history.replaceState({ ...history.state, backFrom: { hash: source.hash || '#', search: source.search } }, '');
   }
   pendingLink = undefined;
-  renderRoute();
+  if (renderRoute()) return;
   const heading = app.querySelector('h1');
   heading.tabIndex = -1;
   heading.focus();

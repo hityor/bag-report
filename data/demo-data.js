@@ -47,6 +47,7 @@ export function getTeamDevelopers(teamId) {
 export const demoTickets = [
   {
     number: 'BUG-024',
+    notifyOnCreation: true,
     title: 'Не работает подтверждение заказа',
     softwareId: 'campus',
     priority: 'HIGH',
@@ -64,6 +65,10 @@ export const demoTickets = [
   },
   {
     number: 'BUG-021',
+    initialHistory: [{
+      id: 'bug-021-assigned', type: 'DEVELOPER_ASSIGNED', developerId: 'ilya', previousAssignees: [],
+      actorName: teamLeads.frontend, recipientIds: ['dev-ilya'], createdAt: '2026-10-06T14:00:00+07:00',
+    }],
     title: 'Корзина теряет товары после обновления',
     softwareId: 'campus',
     priority: 'CRITICAL',
@@ -79,6 +84,12 @@ export const demoTickets = [
   },
   {
     number: 'BUG-019',
+    initialHistory: [{
+      id: 'bug-019-review', type: 'HANDED_OFF', version: '1.4.2',
+      summary: 'Исправлена отправка письма со ссылкой для восстановления пароля.',
+      links: ['https://example.com/campus-shop/merge-requests/19'],
+      actorName: teamLeads.backend, recipientIds: ['tester'], createdAt: '2026-10-07T11:30:00+07:00',
+    }],
     title: 'Не приходит письмо восстановления',
     softwareId: 'campus',
     priority: 'HIGH',

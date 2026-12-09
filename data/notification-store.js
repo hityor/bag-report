@@ -1,26 +1,45 @@
+import { formatDeadline } from '../dates.js';
 import { getCurrentUser } from './session.js';
+import { listComments, listTickets, ticketHistory } from './ticket-store.js';
 
-const demoNotifications = [
-  {
-    id: 'bug-019-review', projectId: 'campus', recipientId: 'tester', ticketNumber: 'BUG-019',
-    createdAt: '2026-10-07T11:30:00+07:00', title: 'BUG-019 готов к проверке',
-    body: 'Проверьте отправку письма восстановления в версии 1.4.2.',
-  },
-  {
-    id: 'bug-021-assigned', projectId: 'campus', recipientId: 'dev-ilya', ticketNumber: 'BUG-021',
-    createdAt: '2026-10-06T14:00:00+07:00', title: 'Вам назначен BUG-021',
-    body: 'Корзина теряет товары после обновления. Дедлайн — 9 октября.',
-  },
-  {
-    id: 'bug-024-created', projectId: 'campus', recipientId: 'manager', ticketNumber: 'BUG-024',
-    createdAt: '2026-10-07T10:42:00+07:00', title: 'Зарегистрирован BUG-024',
-    body: 'Не работает подтверждение заказа. Требуется назначить команду.',
-  },
-];
+function eventMessage(event, ticket) {
+  const number = ticket.number;
+  switch (event.type) {
+    case 'TICKET_CREATED': return [`Зарегистрирован ${number}`, ticket.title];
+    case 'TEAM_ASSIGNED': return [`${number} назначен вашей команде`, ticket.title];
+    case 'DEVELOPER_ASSIGNED': return [`Вам назначен ${number}`, ticket.title];
+    case 'DEADLINE_SET': return [`Изменён дедлайн ${number}`, formatDeadline(event.deadline)];
+    case 'FIX_ORDER_SET': return [`Изменена очерёдность ${number}`, `Ранг ${event.rank} · ${event.reason}`];
+    case 'HANDED_OFF': return [`${number} готов к проверке`, `Версия ${event.version} · ${event.summary}`];
+    case 'PROBLEM_REPORTED': return [
+      event.outcome === 'DELAYED' ? `Задержка исправления ${number}` : `Не удалось исправить ${number}`, event.reason,
+    ];
+    case 'REVIEW_RECORDED': return [
+      event.outcome === 'CLOSED' ? `${number} закрыт` : `${number} возвращён на доработку`, event.note || ticket.title,
+    ];
+  }
+}
 
 function inbox(projectId) {
   const { accountId } = getCurrentUser();
-  return demoNotifications.filter(item => item.recipientId === accountId && item.projectId === projectId);
+  const items = [];
+  for (const ticket of listTickets().filter(item => item.softwareId === projectId)) {
+    const context = { projectId, recipientId: accountId, ticketNumber: ticket.number };
+    for (const event of ticketHistory(ticket)) {
+      if (!event.recipientIds?.includes(accountId)) continue;
+      const [title, body] = eventMessage(event, ticket);
+      items.push({ ...context, id: event.id, eventId: event.id, title, body, createdAt: event.createdAt });
+    }
+    for (const comment of listComments(ticket)) {
+      if (comment.recipientId !== accountId) continue;
+      const action = comment.replyToId ? 'Ответ на ваш комментарий' : 'Комментарий для вас';
+      items.push({
+        ...context, id: comment.id, commentId: comment.id, createdAt: comment.createdAt,
+        title: `${ticket.number} · ${action}`, body: `${comment.authorName}: ${comment.text}`,
+      });
+    }
+  }
+  return items;
 }
 
 function readKey(item) {

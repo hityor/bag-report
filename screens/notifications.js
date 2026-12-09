@@ -19,9 +19,11 @@ export function mountNotifications(root, projectId, projectName) {
     const row = cloneTemplate('notification-template');
     const link = row.querySelector('a');
     const time = row.querySelector('time');
-    link.href = ticketHref(item.ticketNumber);
+    link.href = ticketHref(item.ticketNumber, item);
+    const action = item.commentId ? 'К комментарию' : 'К событию';
+    row.querySelector('.notification-action').textContent = action;
     link.classList.toggle('is-unread', !item.readAt);
-    link.setAttribute('aria-label', [item.readAt ? 'Прочитано' : 'Не прочитано', item.title, item.body, 'Открыть тикет'].join('. '));
+    link.setAttribute('aria-label', [item.readAt ? 'Прочитано' : 'Не прочитано', item.title, item.body, action].join('. '));
     row.querySelector('strong').textContent = item.title;
     row.querySelector('[data-body]').textContent = item.body;
     time.dateTime = item.createdAt;
@@ -90,4 +92,6 @@ export function mountNotifications(root, projectId, projectName) {
   render();
   document.title = 'Уведомления · Баг-трекер';
   root.replaceChildren(view);
+  window.addEventListener('storage', render);
+  return () => window.removeEventListener('storage', render);
 }

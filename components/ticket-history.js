@@ -1,10 +1,12 @@
-import { reporter, teams } from '../data/demo-data.js';
+import { teams } from '../data/demo-data.js';
+import { ticketHistory } from '../data/ticket-store.js';
 import { getDeveloperName } from '../data/session.js';
 import { formatDeadline } from '../dates.js';
 import { cloneTemplate, dateTimeFormat } from '../ui.js';
 import { renderAttachment } from './attachment.js';
 
 function describeEvent(event) {
+  if (event.type === 'TICKET_CREATED') return ['Создан баг-репорт', ''];
   if (event.type === 'TEAM_ASSIGNED') {
     return event.previousTeamId
       ? ['Сменена команда', `${teams[event.previousTeamId]} → ${teams[event.teamId]}`]
@@ -43,16 +45,14 @@ function describeEvent(event) {
 }
 
 export function renderTicketHistory(panel, ticket) {
-  panel.querySelector('.comment-meta').textContent = dateTimeFormat.format(new Date(ticket.createdAt));
-  panel.querySelector('[data-history-entry]').textContent = `Создан баг-репорт · ${ticket.reporterName ?? reporter}`;
-
   const items = document.createDocumentFragment();
-  for (const event of ticket.history ?? []) {
+  for (const event of ticketHistory(ticket)) {
     const content = describeEvent(event);
     if (!content) continue;
 
     const [title, description] = content;
     const item = cloneTemplate('history-event-template').firstElementChild;
+    if (event.id) item.id = 'event-' + event.id;
     item.querySelector('.comment-meta').textContent = dateTimeFormat.format(new Date(event.createdAt));
     item.querySelector('[data-event-title]').textContent = `${title} · ${event.actorName}`;
     item.querySelector('[data-event-description]').textContent = description;

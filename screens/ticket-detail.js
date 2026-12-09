@@ -8,7 +8,7 @@ import { projectOptions } from '../data/project-store.js';
 import { formatDeadline } from '../dates.js';
 import { cloneTemplate, dateTimeFormat, fillTicketBadges, projectSubtitle } from '../ui.js';
 
-export function mountTicketDetail(root, ticket, { user, showRegistration }) {
+export function mountTicketDetail(root, ticket, { user, showRegistration, target }) {
   const view = cloneTemplate('ticket-detail-template');
   const article = view.querySelector('article');
   const timestamp = dateTimeFormat.format(new Date(ticket.createdAt)).replace(/ г\. в /, ', ');
@@ -40,6 +40,7 @@ export function mountTicketDetail(root, ticket, { user, showRegistration }) {
   const plan = view.querySelector('.ticket-plan');
   const problemPanel = view.querySelector('[data-problem-report]');
   const orderFields = view.querySelectorAll('[data-fix-order]');
+  const updateRecipients = mountDiscussion(view.querySelector('#discussion'), ticket, user);
 
   function updateTicketSummary(updated) {
     fillTicketBadges(badges, updated);
@@ -49,6 +50,7 @@ export function mountTicketDetail(root, ticket, { user, showRegistration }) {
       field.textContent = order ? `Ранг ${order.rank} · ${order.reason}` : 'Пока не задана';
     }
     renderTicketHistory(historyPanel, updated);
+    updateRecipients(updated);
     const problem = updated.history?.findLast(event => event.type === 'PROBLEM_REPORTED' && event.outcome === updated.status);
     problemPanel.hidden = !problem;
     if (problem) {
@@ -62,7 +64,6 @@ export function mountTicketDetail(root, ticket, { user, showRegistration }) {
   }
 
   updateTicketSummary(ticket);
-  mountDiscussion(view.querySelector('#discussion'), ticket, user);
   if (user.role === 'manager') {
     workflow.hidden = true;
     plan.hidden = false;
@@ -71,6 +72,15 @@ export function mountTicketDetail(root, ticket, { user, showRegistration }) {
     mountTicketWorkflow(workflow, ticket, user, updateTicketSummary);
   }
   root.replaceChildren(view);
+  const eventId = target.get('event');
+  const commentId = target.get('comment');
+  if (eventId || commentId) {
+    const panel = eventId ? 'history' : 'comments';
+    root.querySelector(`[data-panel="${panel}"]`).click();
+    const entry = document.getElementById(eventId ? 'event-' + eventId : 'comment-' + commentId);
+    if (entry) entry.classList.add('notification-target');
+    return entry ?? root.querySelector(`[data-panel="${panel}"]`);
+  }
 }
 
 export function mountTicketNotFound(root, projectId) {

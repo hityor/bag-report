@@ -108,7 +108,7 @@ export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
       status.textContent = '';
     },
     validate: ({ teamId }) => Object.hasOwn(projectTeams, teamId) ? {} : { teamId: 'Выберите команду проекта.' },
-    save: ({ teamId }) => assignTeam(ticket.number, teamId, user.name),
+    save: ({ teamId }) => assignTeam(ticket.number, teamId, user),
     onSaved(updated) {
       const message = ticket.teamId === updated.teamId
         ? 'Команда уже назначена.'
@@ -125,7 +125,7 @@ export function mountTicketPlan(panel, initialTicket, user, onUpdate) {
       status.textContent = '';
     },
     validate: ({ deadline }) => isAllowedDeadline(deadline) ? {} : { deadline: 'Укажите сегодняшнюю или более позднюю дату.' },
-    save: ({ deadline }) => setDeadline(ticket.number, deadline, user.name),
+    save: ({ deadline }) => setDeadline(ticket.number, deadline, user),
     onSaved(updated) {
       applyUpdate(updated, 'Дедлайн сохранён.');
     },

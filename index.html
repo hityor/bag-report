@@ -306,6 +306,13 @@
           <div data-discussion-comments>
             <div class="comments"></div>
             <form class="comment-form">
+              <label>Уведомить
+                <select name="recipientId"><option value="">Без уведомления</option></select>
+              </label>
+              <div class="comment-reply" hidden>
+                <span data-reply-to></span>
+                <button type="button" class="text-action" data-cancel-reply>Отменить ответ</button>
+              </div>
               <label>Новый комментарий
                 <textarea name="comment" required rows="3" placeholder="Напишите комментарий или запрос на уточнение..."></textarea>
               </label>
@@ -317,8 +324,6 @@
             </form>
           </div>
           <div data-discussion-history hidden>
-            <p class="comment-meta"></p>
-            <p data-history-entry></p>
             <div data-history-events></div>
           </div>
         </section>
@@ -511,6 +516,7 @@
     <div class="comment">
       <p class="comment-meta"></p>
       <p class="multiline"></p>
+      <button class="text-action" type="button" data-reply hidden>Ответить</button>
     </div>
   </template>
 

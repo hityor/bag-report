@@ -1,5 +1,5 @@
 import { isAllowedDeadline } from '../dates.js';
-import { demoTickets, getProjectTeams, getTeamDevelopers } from './demo-data.js';
+import { demoTickets, getProjectTeams, getTeamDevelopers, reporter } from './demo-data.js';
 
 const ticketStorageKey = 'opp-bug-tracker:tickets:v1';
 const commentStorageKey = 'opp-bug-tracker:comments:v1';
@@ -27,6 +27,35 @@ export function getTicket(number) {
   return listTickets().find(ticket => ticket.number === number);
 }
 
+export function ticketHistory(ticket) {
+  const fixture = demoTickets.find(item => item.number === ticket.number);
+  const creation = {
+    id: ticket.number.toLowerCase() + '-created', type: 'TICKET_CREATED',
+    actorName: ticket.reporterName ?? reporter, createdAt: ticket.createdAt,
+    recipientIds: !fixture || fixture.notifyOnCreation ? ['manager'] : [],
+  };
+  return [creation, ...(fixture?.initialHistory ?? []), ...(ticket.history ?? [])];
+}
+
+function teamRecipients(ticket, allMembers = false) {
+  if (!ticket.teamId) return [];
+  const ids = allMembers ? Object.keys(getTeamDevelopers(ticket.teamId)) : ticket.assignees ?? [];
+  return ['lead-' + ticket.teamId, ...ids.map(id => 'dev-' + id)];
+}
+
+function eventRecipients(ticket, event) {
+  switch (event.type) {
+    case 'TEAM_ASSIGNED': return ['lead-' + event.teamId];
+    case 'DEVELOPER_ASSIGNED': return ['dev-' + event.developerId];
+    case 'DEADLINE_SET':
+    case 'FIX_ORDER_SET': return teamRecipients(ticket);
+    case 'HANDED_OFF': return [ticket.reporterId ?? 'tester'];
+    case 'PROBLEM_REPORTED': return ['manager'];
+    case 'REVIEW_RECORDED': return teamRecipients(ticket, event.outcome === 'CLOSED');
+    default: return [];
+  }
+}
+
 export function createTicket(details) {
   const created = readArray(ticketStorageKey);
   const numbers = [...created, ...demoTickets].map(ticket => Number(ticket.number.slice('BUG-'.length)));
@@ -36,7 +65,7 @@ export function createTicket(details) {
   return ticket;
 }
 
-function updateTicket(number, actorName, changeTicket) {
+function updateTicket(number, user, changeTicket) {
   const saved = readArray(ticketStorageKey);
   const index = saved.findIndex(ticket => ticket.number === number);
   const ticket = index === -1 ? demoTickets.find(item => item.number === number) : saved[index];
@@ -45,16 +74,20 @@ function updateTicket(number, actorName, changeTicket) {
 
   const change = changeTicket(ticket);
   if (!change) return ticket;
-  const event = { ...change.event, actorName, createdAt: new Date().toISOString() };
-  const updated = { ...ticket, ...change.fields, history: [...(ticket.history ?? []), event] };
+  const updated = { ...ticket, ...change.fields };
+  const event = {
+    ...change.event, id: crypto.randomUUID(), actorName: user.name, createdAt: new Date().toISOString(),
+    recipientIds: eventRecipients(updated, change.event).filter(id => id !== user.accountId),
+  };
+  updated.history = [...(ticket.history ?? []), event];
   if (index === -1) saved.push(updated);
   else saved[index] = updated;
   localStorage.setItem(ticketStorageKey, JSON.stringify(saved));
   return updated;
 }
 
-export function assignTeam(number, teamId, actorName) {
-  return updateTicket(number, actorName, ticket => {
+export function assignTeam(number, teamId, user) {
+  return updateTicket(number, user, ticket => {
     if (!Object.hasOwn(getProjectTeams(ticket.softwareId), teamId)) {
       throw new Error('Выберите команду, которая участвует в этом проекте.');
     }
@@ -67,8 +100,8 @@ export function assignTeam(number, teamId, actorName) {
   });
 }
 
-export function setDeadline(number, deadline, actorName) {
-  return updateTicket(number, actorName, ticket => {
+export function setDeadline(number, deadline, user) {
+  return updateTicket(number, user, ticket => {
     if (!isAllowedDeadline(deadline)) throw new Error('Укажите сегодняшнюю или более позднюю дату.');
     if (ticket.deadline === deadline) return null;
 
@@ -87,7 +120,7 @@ export function getFixOrderErrors({ rank, reason }) {
 }
 
 export function setFixOrder(number, { rank, reason }, user) {
-  return updateTicket(number, user.name, ticket => {
+  return updateTicket(number, user, ticket => {
     if (user.role !== 'manager') throw new Error('Порядок исправления задаёт руководитель ПО.');
     const errors = Object.values(getFixOrderErrors({ rank, reason }));
     if (errors.length) throw new Error(errors[0]);
@@ -125,7 +158,7 @@ export function getProblemErrors({ outcome, reason, proposedDate }, deadline) {
 }
 
 export function reportProblem(number, details, user) {
-  return updateTicket(number, user.name, ticket => {
+  return updateTicket(number, user, ticket => {
     const { outcome, reason, proposedDate } = details;
     if (!getWorkflowActions(ticket, user).canReportProblem || !['DELAYED', 'FAILED'].includes(outcome)) {
       throw new Error('Для этого тикета недоступно изменение результата работы.');
@@ -140,7 +173,7 @@ export function reportProblem(number, details, user) {
 }
 
 export function assignDeveloper(number, developerId, user) {
-  return updateTicket(number, user.name, ticket => {
+  return updateTicket(number, user, ticket => {
     if (!getWorkflowActions(ticket, user).canAssign || !Object.hasOwn(getTeamDevelopers(ticket.teamId), developerId)) {
       throw new Error('Назначить можно только разработчика ответственной команды.');
     }
@@ -173,7 +206,7 @@ export function getHandoffErrors({ version, links, summary }) {
 }
 
 export function handoffForReview(number, details, user) {
-  return updateTicket(number, user.name, ticket => {
+  return updateTicket(number, user, ticket => {
     if (!getWorkflowActions(ticket, user).canHandoff) throw new Error('Тикет недоступен для передачи на проверку.');
     if (Object.keys(getHandoffErrors(details)).length) throw new Error('Заполните сведения об исправлении.');
 
@@ -191,7 +224,7 @@ export function handoffForReview(number, details, user) {
 }
 
 export function recordReview(number, { outcome, note, attachment, expectedSubmission }, user) {
-  return updateTicket(number, user.name, ticket => {
+  return updateTicket(number, user, ticket => {
     if (!getWorkflowActions(ticket, user).canReview || !['CLOSED', 'REWORK'].includes(outcome)) {
       throw new Error('Для тикета недоступна запись результата проверки.');
     }
@@ -207,10 +240,33 @@ export function recordReview(number, { outcome, note, attachment, expectedSubmis
   });
 }
 
-export function listComments(number) {
-  return readArray(`${commentStorageKey}:${number}`);
+export function commentRecipients(ticket, user) {
+  return [ticket.reporterId ?? 'tester', 'manager', ...teamRecipients(ticket)].filter(id => id !== user.accountId);
 }
 
-export function addComment(number, comment) {
-  localStorage.setItem(`${commentStorageKey}:${number}`, JSON.stringify([...listComments(number), comment]));
+export function listComments(ticket) {
+  const saved = readArray(`${commentStorageKey}:${ticket.number}`);
+  return [...(ticket.comments ?? []), ...saved].map((comment, index) => ({
+    ...comment, id: comment.id ?? 'legacy-' + index,
+    authorId: comment.authorId ?? (!comment.authorRole || comment.authorRole === 'тестировщик' ? 'tester' : null),
+  }));
+}
+
+export function addComment(number, { text, attachment, recipientId, replyToId }, user) {
+  const ticket = getTicket(number);
+  if (!ticket) throw new Error('Тикет не найден.');
+  if (replyToId) {
+    const parent = listComments(ticket).find(comment => comment.id === replyToId);
+    if (!parent?.authorId || parent.authorId === user.accountId) throw new Error('Ответ недоступен.');
+    recipientId = parent.authorId;
+  } else if (recipientId && !commentRecipients(ticket, user).includes(recipientId)) {
+    throw new Error('Получатель изменился. Снова выберите участника тикета.');
+  }
+  const comment = {
+    id: crypto.randomUUID(), text, attachment, recipientId, replyToId,
+    authorId: user.accountId, authorName: user.name, authorRole: user.roleLabel.toLocaleLowerCase('ru'),
+    createdAt: new Date().toISOString(),
+  };
+  const key = `${commentStorageKey}:${number}`;
+  localStorage.setItem(key, JSON.stringify([...readArray(key), comment]));
 }
