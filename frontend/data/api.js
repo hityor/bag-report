@@ -1,5 +1,3 @@
-let csrf;
-
 class ApiError extends Error {
   constructor(status, message) {
     super(message);
@@ -36,22 +34,15 @@ async function send(path, options) {
 
 export async function api(path, { method = 'GET', body, file } = {}) {
   const headers = { Accept: 'application/json' };
-  if (method !== 'GET') {
-    csrf ??= await send('/auth/csrf', { headers });
-    headers[csrf.headerName] = csrf.token;
-  }
   if (file) headers['Content-Type'] = file.type || 'application/octet-stream';
   else if (body !== undefined) headers['Content-Type'] = 'application/json';
   return send(path, { method, headers, body: file ?? JSON.stringify(body) });
 }
 
 export async function login(loginName, password) {
-  csrf = undefined;
-  const result = await api('/auth/login', { method: 'POST', body: { login: loginName, password } });
-  csrf = result.csrf;
+  await api('/auth/login', { method: 'POST', body: { login: loginName, password } });
 }
 
 export async function logout() {
   await api('/auth/logout', { method: 'POST' });
-  csrf = undefined;
 }

@@ -60,7 +60,7 @@ export function createTicketList() {
     page = 0;
   }
 
-  function mount(root, projectId, canCreateTicket, canRegisterSoftware) {
+  function mount(root, projectId, canCreateTicket) {
     const view = cloneTemplate('ticket-list-template');
     const form = view.querySelector('.filters');
     const queryInput = form.elements.namedItem('query');
@@ -75,7 +75,6 @@ export function createTicketList() {
     const unassignedTickets = view.querySelector('[data-unassigned-tickets]');
     const readyTickets = view.querySelector('[data-ready-tickets]');
     for (const action of view.querySelectorAll('[data-tester-action]')) action.hidden = !canCreateTicket;
-    view.querySelector('[data-register-project]').hidden = !canRegisterSoftware;
 
     function updateResults() {
       const projectTickets = listTickets().filter(ticket => ticket.softwareId === projectId);

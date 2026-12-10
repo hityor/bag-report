@@ -120,7 +120,7 @@ function renderScreen() {
     return;
   }
   if (path === 'projects') {
-    mountProjects(app, projects, currentUser, createdProject);
+    mountProjects(app, projects, createdProject);
     createdProject = undefined;
     return;
   }
@@ -164,7 +164,7 @@ function renderScreen() {
     });
   }
 
-  ticketList.mount(app, projectId, canCreateTicket, currentUser.canRegisterSoftware);
+  ticketList.mount(app, projectId, canCreateTicket);
 }
 
 function goToList(id = projectId) {

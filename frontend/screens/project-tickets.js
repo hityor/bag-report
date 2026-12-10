@@ -22,8 +22,9 @@ export function mountProjectTickets(root, project, teams, user, request) {
   let debounce;
 
   view.querySelector('.page-heading p').textContent = project.name;
-  for (const action of view.querySelectorAll('[data-tester-action]')) action.hidden = !user.roles.includes('Tester');
-  view.querySelector('[data-register-project]').hidden = !user.canRegisterSoftware;
+  const canCreateTicket = user.roles.includes('Tester');
+  view.querySelector('.list-toolbar').hidden = !canCreateTicket;
+  for (const action of view.querySelectorAll('[data-tester-action]')) action.hidden = !canCreateTicket;
   for (const pill of view.querySelectorAll('.summary-pill')) pill.hidden = true;
   fillSelect(form.elements.status, statuses);
   fillSelect(form.elements.priority, priorities);

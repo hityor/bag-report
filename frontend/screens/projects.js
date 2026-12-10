@@ -17,9 +17,8 @@ function renderTeam(name, leadName, developerNames) {
 
 const memberName = member => member.firstName + ' ' + member.lastName;
 
-export function mountProjects(root, projects, user, createdProject) {
+export function mountProjects(root, projects, createdProject) {
   const view = cloneTemplate('projects-template');
-  view.querySelector('[data-register-project]').hidden = !user.canRegisterSoftware;
   const list = view.querySelector('.project-list');
   if (!projects.length) list.textContent = 'У вас пока нет доступных проектов.';
   for (const project of projects) {

@@ -6,14 +6,14 @@ using bar_report_backend.Services;
 using bar_report_backend.Services.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute())).AddJsonOptions(options =>
+builder.Services.AddControllers().AddJsonOptions(options =>
     options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+var allowedOrigins = builder.Configuration.GetSection("Web:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddOpenApi();
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
@@ -26,14 +26,6 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.SlidingExpiration = false;
         options.EventsType = typeof(ApplicationCookieEvents);
     });
-builder.Services.AddAntiforgery(options =>
-{
-    options.HeaderName = AuthenticationSettings.CsrfHeader;
-    options.Cookie.Name = "bag_report.csrf";
-    options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Strict;
-    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
-});
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -62,6 +54,20 @@ if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 app.UseHttpsRedirection();
+app.Use(async (context, next) =>
+{
+    var method = context.Request.Method;
+    var origin = context.Request.Headers.Origin;
+    if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method)
+        || (origin.Count == 1 && allowedOrigins.Contains(origin[0], StringComparer.Ordinal)))
+    {
+        await next(context);
+        return;
+    }
+
+    await Results.Problem(statusCode: StatusCodes.Status403Forbidden,
+        detail: "Изменяющий запрос разрешён только с адреса баг-трекера.").ExecuteAsync(context);
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

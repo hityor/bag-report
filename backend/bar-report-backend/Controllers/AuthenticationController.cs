@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using bar_report_backend.Models;
 using bar_report_backend.Services.Authentication;
-using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -13,16 +12,8 @@ namespace bar_report_backend.Controllers;
 
 [Route("api/auth")]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class AuthenticationController(LoginService authentication, IAntiforgery antiforgery) : ApiControllerBase
+public sealed class AuthenticationController(LoginService authentication) : ApiControllerBase
 {
-    [AllowAnonymous]
-    [HttpGet("csrf")]
-    public CsrfTokenResponse Csrf()
-    {
-        var tokens = antiforgery.GetAndStoreTokens(HttpContext);
-        return new CsrfTokenResponse(AuthenticationSettings.CsrfHeader, tokens.RequestToken!);
-    }
-
     [AllowAnonymous]
     [HttpPost("login")]
     [EnableRateLimiting(AuthenticationSettings.LoginLimiter)]
@@ -33,8 +24,7 @@ public sealed class AuthenticationController(LoginService authentication, IAntif
             return Unauthorized(new ProblemDetails { Status = 401, Title = "Неверный логин или пароль." });
         await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal,
             new AuthenticationProperties { IsPersistent = false, AllowRefresh = false });
-        HttpContext.User = principal;
-        return new LoginResponse(Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!), Csrf());
+        return new LoginResponse(Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!));
     }
 
     [HttpPost("logout")]

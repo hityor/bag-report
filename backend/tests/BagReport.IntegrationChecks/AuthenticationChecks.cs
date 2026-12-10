@@ -12,6 +12,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 internal static class AuthenticationChecks
 {
+    private const string BrowserOrigin = "http://127.0.0.1:8000";
+
     public static async Task Run(ServiceProvider provider, string connection, string files)
     {
         var password = "Check-" + Guid.NewGuid().ToString("N");
@@ -57,15 +59,15 @@ internal static class AuthenticationChecks
             using var client = new HttpClient(handler) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(10) };
             using var anonymous = await client.GetAsync("/api/profile");
             Checks.That(anonymous.StatusCode == HttpStatusCode.Unauthorized, "Anonymous profile access accepted");
-            using var noCsrf = await Login(client, new LoginRequest("check-user", password), null);
-            Checks.That(noCsrf.StatusCode == HttpStatusCode.BadRequest,
-                "Unexpected login response without CSRF: " + noCsrf.StatusCode + " " + await noCsrf.Content.ReadAsStringAsync());
-            var csrf = (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/auth/csrf"))!;
-            using var wrong = await Login(client, new LoginRequest("check-user", password + "wrong"), csrf);
-            using var unknown = await Login(client, new LoginRequest("unknown-user", password), csrf);
+            using var noOrigin = await Login(client, new LoginRequest("check-user", password), null);
+            Checks.That(noOrigin.StatusCode == HttpStatusCode.Forbidden, "Login accepted without Origin");
+            using var foreignOrigin = await Login(client, new LoginRequest("check-user", password), "https://foreign.example");
+            Checks.That(foreignOrigin.StatusCode == HttpStatusCode.Forbidden, "Login accepted from a foreign origin");
+            using var wrong = await Login(client, new LoginRequest("check-user", password + "wrong"));
+            using var unknown = await Login(client, new LoginRequest("unknown-user", password));
             Checks.That(wrong.StatusCode == HttpStatusCode.Unauthorized && unknown.StatusCode == HttpStatusCode.Unauthorized,
                 "Wrong credentials were not rejected uniformly");
-            using var success = await Login(client, new LoginRequest("  CHECK-user  ", password), csrf);
+            using var success = await Login(client, new LoginRequest("  CHECK-user  ", password));
             Checks.That(success.StatusCode == HttpStatusCode.OK, "Valid login failed: " + await success.Content.ReadAsStringAsync());
             var login = (await success.Content.ReadFromJsonAsync<LoginResponse>())!;
             Checks.That(login.EmployeeId == employee.Id, "Cookie contains incorrect employee identity");
@@ -73,31 +75,32 @@ internal static class AuthenticationChecks
                 && value.Contains("httponly", StringComparison.OrdinalIgnoreCase)), "Authentication cookie must be HttpOnly");
             var profile = (await client.GetFromJsonAsync<ProfileView>("/api/profile"))!;
             Checks.That(profile.EmployeeId == employee.Id && profile.Roles.SequenceEqual([nameof(Tester)]), "Cookie did not authenticate employee");
-            using var updateWithoutCsrf = await Send(client, HttpMethod.Put, "/api/profile",
-                new ProfileRequest("Changed", "Tester", "auth@example.test"), null);
-            Checks.That(updateWithoutCsrf.StatusCode == HttpStatusCode.BadRequest, "State-changing request accepted without CSRF");
-            using var update = await Send(client, HttpMethod.Put, "/api/profile",
-                new ProfileRequest("Changed", "Tester", "auth@example.test"), login.Csrf);
-            Checks.That(update.StatusCode == HttpStatusCode.NoContent, "Authenticated CSRF token did not work after login");
+            var edit = new ProfileRequest("Changed", "Tester", "auth@example.test");
+            using var updateWithoutOrigin = await Send(client, HttpMethod.Put, "/api/profile", edit, null);
+            Checks.That(updateWithoutOrigin.StatusCode == HttpStatusCode.Forbidden, "Profile update accepted without Origin");
+            using var updateFromNullOrigin = await Send(client, HttpMethod.Put, "/api/profile", edit, "null");
+            Checks.That(updateFromNullOrigin.StatusCode == HttpStatusCode.Forbidden, "Profile update accepted with a null Origin");
+            using var updateFromWrongPort = await Send(client, HttpMethod.Put, "/api/profile", edit, "http://127.0.0.1:8001");
+            Checks.That(updateFromWrongPort.StatusCode == HttpStatusCode.Forbidden, "Profile update accepted from a different port");
+            using var update = await Send(client, HttpMethod.Put, "/api/profile", edit);
+            Checks.That(update.StatusCode == HttpStatusCode.NoContent, "Profile update from the web app origin failed");
             using var forbidden = await Send(client, HttpMethod.Post, "/api/software",
-                new SoftwareRequest("Forbidden", "Description", "UTC"), login.Csrf);
+                new SoftwareRequest("Forbidden", "Description", "UTC"));
             Checks.That(forbidden.StatusCode == HttpStatusCode.Forbidden, "Login granted software registration rights");
-            using var registration = await Send(client, HttpMethod.Post, "/api/auth/register", new { Login = "self-register", Password = password }, login.Csrf);
+            using var registration = await Send(client, HttpMethod.Post, "/api/auth/register", new { Login = "self-register", Password = password });
             Checks.That(registration.StatusCode == HttpStatusCode.NotFound, "Public registration route exists");
-            using var logout = await Send(client, HttpMethod.Post, "/api/auth/logout", null, login.Csrf);
+            using var logout = await Send(client, HttpMethod.Post, "/api/auth/logout", null);
             Checks.That(logout.StatusCode == HttpStatusCode.NoContent, "Logout failed");
             using var afterLogout = await client.GetAsync("/api/profile");
             Checks.That(afterLogout.StatusCode == HttpStatusCode.Unauthorized, "Logout left browser authenticated");
-            csrf = (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/auth/csrf"))!;
-            using var again = await Login(client, new LoginRequest("check-user", password), csrf);
+            using var again = await Login(client, new LoginRequest("check-user", password));
             Checks.That(again.StatusCode == HttpStatusCode.OK, "Login after logout failed");
             await Checks.InScope(provider, services => services.GetRequiredService<AccountProvisioner>().ResetPassword("check-user", replacement));
             using var revoked = await client.GetAsync("/api/profile");
             Checks.That(revoked.StatusCode == HttpStatusCode.Unauthorized, "Password reset did not revoke old cookie");
-            csrf = (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/auth/csrf"))!;
-            using var oldPassword = await Login(client, new LoginRequest("check-user", password), csrf);
+            using var oldPassword = await Login(client, new LoginRequest("check-user", password));
             Checks.That(oldPassword.StatusCode == HttpStatusCode.Unauthorized, "Old password remained valid");
-            using var newPassword = await Login(client, new LoginRequest("check-user", replacement), csrf);
+            using var newPassword = await Login(client, new LoginRequest("check-user", replacement));
             Checks.That(newPassword.StatusCode == HttpStatusCode.OK, "New password did not work");
             await Checks.InScope(provider, async services =>
             {
@@ -107,15 +110,14 @@ internal static class AuthenticationChecks
             });
             using var removed = await client.GetAsync("/api/profile");
             Checks.That(removed.StatusCode == HttpStatusCode.Unauthorized, "Deleted account retained access");
-            csrf = (await client.GetFromJsonAsync<CsrfTokenResponse>("/api/auth/csrf"))!;
             var limited = false;
             for (var index = 0; index < 10; index++)
             {
-                using var attempt = await Login(client, new LoginRequest("unknown-user", password), csrf);
+                using var attempt = await Login(client, new LoginRequest("unknown-user", password));
                 if (attempt.StatusCode == HttpStatusCode.TooManyRequests) { limited = true; break; }
             }
             Checks.That(limited, "Login rate limit not applied");
-            Console.WriteLine("PASS: administrative account provisioning, cookie login/logout, password hashing/reset, CSRF, role checks, account revocation and login rate limiting; no registration endpoint.");
+            Console.WriteLine("PASS: administrative account provisioning, cookie login/logout, password hashing/reset, request origin validation, role checks, account revocation and login rate limiting; no registration endpoint.");
         }
         finally
         {
@@ -172,14 +174,15 @@ internal static class AuthenticationChecks
         throw new DirectoryNotFoundException("Repository root not found.");
     }
 
-    private static Task<HttpResponseMessage> Login(HttpClient client, LoginRequest request, CsrfTokenResponse? csrf) =>
-        Send(client, HttpMethod.Post, "/api/auth/login", request, csrf);
+    private static Task<HttpResponseMessage> Login(HttpClient client, LoginRequest request, string? origin = BrowserOrigin) =>
+        Send(client, HttpMethod.Post, "/api/auth/login", request, origin);
 
-    private static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, string path, object? body, CsrfTokenResponse? csrf)
+    private static async Task<HttpResponseMessage> Send(HttpClient client, HttpMethod method, string path, object? body,
+        string? origin = BrowserOrigin)
     {
         using var request = new HttpRequestMessage(method, path);
         if (body is not null) request.Content = JsonContent.Create(body);
-        if (csrf is not null) request.Headers.Add(csrf.HeaderName, csrf.Token);
+        if (origin is not null) request.Headers.Add("Origin", origin);
         return await client.SendAsync(request);
     }
 }

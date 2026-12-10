@@ -354,7 +354,6 @@ textarea { display: block; height: 80px; min-height: 80px; resize: vertical; }
 .profile-form { display: grid; gap: 16px; }
 .profile-form .form-actions { margin-top: 0; }
 .project-list { display: grid; gap: 16px; }
-[data-register-project]:not([hidden]) + .project-list { margin-top: 16px; }
 .project-card { display: grid; justify-items: start; gap: 12px; min-width: 0; padding: 20px; }
 .project-card h3 { font-size: 17px; }
 .project-card summary { cursor: pointer; color: var(--accent); }

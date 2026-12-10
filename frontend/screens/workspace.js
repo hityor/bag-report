@@ -95,7 +95,7 @@ export function startWorkspace(root, user, request, updateAccount) {
         const withTeams = await Promise.all(projects.map(async item => ({ ...item, teams: await loadTeams(item) })));
         if (current !== revision) return;
         updateNav('projects');
-        mountProjects(root, withTeams, user, createdProject);
+        mountProjects(root, withTeams, createdProject);
         createdProject = undefined;
         return;
       } else if (path.startsWith('ticket/')) {
