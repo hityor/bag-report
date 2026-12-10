@@ -18,7 +18,7 @@ internal static class AuthenticationChecks
     {
         var password = "Check-" + Guid.NewGuid().ToString("N");
         var replacement = "Changed-" + Guid.NewGuid().ToString("N");
-        var employee = new Tester { Id = Guid.NewGuid(), FirstName = "Auth", LastName = "Tester", Email = "auth@example.test" };
+        var employee = new Tester(Guid.NewGuid(), "Auth", "Tester", "auth@example.test");
         await Checks.InScope(provider, services => services.GetRequiredService<AccountProvisioner>()
             .CreateEmployee(employee, "check-user", password));
         await Checks.InScope(provider, async services =>

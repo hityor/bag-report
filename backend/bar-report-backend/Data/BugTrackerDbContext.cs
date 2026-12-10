@@ -51,6 +51,11 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<Employee>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.FirstName).HasField("firstName");
+            entity.Property(x => x.LastName).HasField("lastName");
+            entity.Property(x => x.Email).HasField("email");
+            entity.Property(x => x.CanRegisterSoftware).HasField("canRegisterSoftware");
             entity.HasKey(x => x.Id);
             entity.HasIndex(x => x.Email).IsUnique();
             entity.HasDiscriminator<string>("Role")
@@ -67,6 +72,10 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<Software>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.Name).HasField("name");
+            entity.Property(x => x.Description).HasField("description");
+            entity.Property(x => x.TimeZone).HasField("timeZone");
             entity.HasKey(x => x.Id);
             entity.HasOne(x => x.Manager).WithMany().HasForeignKey("ManagerId")
                 .IsRequired().OnDelete(DeleteBehavior.Restrict);
@@ -76,6 +85,8 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<Team>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.Name).HasField("name");
             entity.HasKey(x => x.Id);
             entity.HasOne(x => x.Lead).WithMany().HasForeignKey("LeadId")
                 .IsRequired().OnDelete(DeleteBehavior.Restrict);
@@ -91,6 +102,17 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<BugTicket>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.Number).HasField("number");
+            entity.Property(x => x.Title).HasField("title");
+            entity.Property(x => x.SoftwareId).HasField("softwareId");
+            entity.Property(x => x.TeamId).HasField("teamId");
+            entity.Property(x => x.Deadline).HasField("deadline");
+            entity.Property(x => x.Status).HasField("status");
+            entity.Property(x => x.OutcomeReason).HasField("outcomeReason");
+            entity.Property(x => x.CreatedAt).HasField("createdAt");
+            entity.Property(x => x.UpdatedAt).HasField("updatedAt");
+            entity.Property(x => x.Version).HasField("version");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Status).HasConversion<string>();
             entity.Property(x => x.Version).IsConcurrencyToken();
@@ -133,6 +155,10 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<ExtensionRequest>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.Reason).HasField("reason");
+            entity.Property(x => x.ProposedDate).HasField("proposedDate");
+            entity.Property(x => x.RequestedAt).HasField("requestedAt");
             entity.HasKey(x => x.Id);
             entity.HasOne<BugTicket>().WithMany(x => x.ExtensionRequests)
                 .HasForeignKey("BugTicketId").IsRequired().OnDelete(DeleteBehavior.Restrict);
@@ -142,6 +168,11 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<WorkReport>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.Summary).HasField("summary");
+            entity.Property(x => x.ReleaseVersion).HasField("releaseVersion");
+            entity.Property(x => x.SubmittedAt).HasField("submittedAt");
+            entity.PrimitiveCollection(x => x.CommitLinks).HasField("commitLinks");
             entity.HasKey(x => x.Id);
             entity.HasOne<BugTicket>().WithMany(x => x.Reports)
                 .HasForeignKey("BugTicketId").IsRequired().OnDelete(DeleteBehavior.Restrict);
@@ -151,6 +182,10 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<Verification>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.Passed).HasField("passed");
+            entity.Property(x => x.Details).HasField("details");
+            entity.Property(x => x.CheckedAt).HasField("checkedAt");
             entity.HasKey(x => x.Id);
             entity.HasOne<WorkReport>().WithOne(x => x.Verification)
                 .HasForeignKey<Verification>("WorkReportId").IsRequired().OnDelete(DeleteBehavior.Restrict);
@@ -167,6 +202,10 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<Comment>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.ReplyToId).HasField("replyToId");
+            entity.Property(x => x.Body).HasField("body");
+            entity.Property(x => x.CreatedAt).HasField("createdAt");
             entity.HasKey(x => x.Id);
             entity.HasOne<BugTicket>().WithMany(x => x.Comments)
                 .HasForeignKey("BugTicketId").IsRequired().OnDelete(DeleteBehavior.Restrict);
@@ -187,13 +226,16 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<TicketEvent>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.ActorId).HasField("actorId");
+            entity.Property(x => x.OccurredAt).HasField("occurredAt");
             entity.HasKey(x => x.Id);
-            entity.Property(x => x.Type).HasConversion<string>();
+            entity.Property(x => x.Type).HasField("type").HasConversion<string>();
             entity.HasOne<BugTicket>().WithMany(x => x.Events)
                 .HasForeignKey("BugTicketId").IsRequired().OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.ActorId)
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.Property(x => x.Changes)
+            entity.Property(x => x.Changes).HasField("changes")
                 .HasConversion(
                     value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
                     value => JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(
@@ -209,6 +251,16 @@ public class BugTrackerDbContext(DbContextOptions<BugTrackerDbContext> options) 
 
         modelBuilder.Entity<Notification>(entity =>
         {
+            entity.Property(x => x.Id).HasField("id");
+            entity.Property(x => x.RecipientId).HasField("recipientId");
+            entity.Property(x => x.TicketId).HasField("ticketId");
+            entity.Property(x => x.Type).HasField("type");
+            entity.Property(x => x.Title).HasField("title");
+            entity.Property(x => x.Body).HasField("body");
+            entity.Property(x => x.CreatedAt).HasField("createdAt");
+            entity.Property(x => x.ReadAt).HasField("readAt");
+            entity.Property(x => x.TargetCommentId).HasField("targetCommentId");
+            entity.Property(x => x.TargetEventId).HasField("targetEventId");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Type).HasConversion<string>();
             entity.HasOne<Employee>().WithMany().HasForeignKey(x => x.RecipientId)

@@ -2,10 +2,30 @@ namespace bar_report_backend.Data.Entities;
 
 public class Verification
 {
-    public Guid Id { get; init; }
-    public Tester Tester { get; init; } = null!;
-    public bool Passed { get; init; }
-    public string? Details { get; init; }
-    public DateTime CheckedAt { get; init; }
-    public IReadOnlyList<AttachmentRef> Attachments { get; init; } = new List<AttachmentRef>();
+    private Guid id;
+    private Tester tester = null!;
+    private bool passed;
+    private string? details;
+    private DateTime checkedAt;
+    private List<AttachmentRef> attachments = [];
+
+    private Verification() { }
+
+    public Verification(Guid id, Tester tester, bool passed, string? details, DateTime checkedAt,
+        IEnumerable<AttachmentRef> attachments)
+    {
+        this.id = id;
+        this.tester = tester;
+        this.passed = passed;
+        this.details = details;
+        this.checkedAt = checkedAt;
+        this.attachments = attachments.ToList();
+    }
+
+    public Guid Id => id;
+    public Tester Tester => tester;
+    public bool Passed => passed;
+    public string? Details => details;
+    public DateTime CheckedAt => checkedAt;
+    public IReadOnlyList<AttachmentRef> Attachments => attachments.AsReadOnly();
 }

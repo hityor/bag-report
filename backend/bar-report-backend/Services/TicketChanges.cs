@@ -29,14 +29,11 @@ public sealed class TicketChanges(TicketRepository tickets, NotificationGateway 
     {
         var expectedVersion = ticket.Version;
         var now = clock.GetUtcNow().UtcDateTime;
-        TicketEvent? ticketEvent = type is EventType eventType ? new TicketEvent
-        {
-            Id = Guid.NewGuid(), ActorId = actorId, Type = eventType, OccurredAt = now,
-            Changes = JsonSerializer.SerializeToElement(changes ?? new { }).Deserialize<Dictionary<string, JsonElement>>()!
-        } : null;
-        if (ticketEvent is not null) ticket.Events.Add(ticketEvent);
-        ticket.Version++;
-        ticket.UpdatedAt = now;
+        TicketEvent? ticketEvent = type is EventType eventType ? new TicketEvent(
+            Guid.NewGuid(), eventType, actorId, now,
+            JsonSerializer.SerializeToElement(changes ?? new { }).Deserialize<Dictionary<string, JsonElement>>()!) : null;
+        if (ticketEvent is not null) ticket.AddEvent(ticketEvent);
+        ticket.PrepareSave(now);
 
         await unitOfWork.Execute(async () =>
         {
@@ -45,20 +42,18 @@ public sealed class TicketChanges(TicketRepository tickets, NotificationGateway 
             if (files is { Count: > 0 }) await attachments.Claim(files, ticket, actorId, discussionOnly: comment is not null);
             if (comment is not null)
             {
-                ticket.Comments.Add(comment);
+                ticket.AddComment(comment);
                 await comments.Save(ticket.Id, comment);
                 if (comment.Recipient is { } recipient && recipient.Id != comment.Author.Id)
                 {
                     var addressed = comment.ReplyToId is null;
-                    await notifications.Notify(new Notification
-                    {
-                        Id = Guid.NewGuid(), RecipientId = recipient.Id, TicketId = ticket.Id,
-                        Type = addressed ? EventType.COMMENT_ADDRESSED : EventType.COMMENT_REPLIED,
-                        Title = ticket.Number + (addressed ? ": Комментарий для вас" : ": Ответ на ваш комментарий"),
-                        Body = $"{comment.Author.FirstName} {comment.Author.LastName}: "
+                    await notifications.Notify(new Notification(
+                        Guid.NewGuid(), recipient.Id, ticket.Id,
+                        addressed ? EventType.COMMENT_ADDRESSED : EventType.COMMENT_REPLIED,
+                        ticket.Number + (addressed ? ": Комментарий для вас" : ": Ответ на ваш комментарий"),
+                        $"{comment.Author.FirstName} {comment.Author.LastName}: "
                             + (comment.Body.Length > 240 ? string.Concat(comment.Body.EnumerateRunes().Take(239)) + "…" : comment.Body),
-                        CreatedAt = comment.CreatedAt, TargetCommentId = comment.Id
-                    });
+                        comment.CreatedAt, targetCommentId: comment.Id));
                 }
             }
             if (ticketEvent is not null) await notifications.Publish(ticket.Id, ticketEvent);

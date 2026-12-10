@@ -41,11 +41,9 @@ public sealed class EfNotificationGateway(BugTrackerDbContext db, UnitOfWork uni
             _ => throw new ArgumentOutOfRangeException(nameof(ticketEvent))
         };
         var now = clock.GetUtcNow().UtcDateTime;
-        db.Notifications.AddRange(recipients.Select(recipient => new Notification
-        {
-            Id = Guid.NewGuid(), RecipientId = recipient, TicketId = ticketId, Type = ticketEvent.Type,
-            Title = $"{ticket.Number}: {description}", Body = ticket.Title, CreatedAt = now, TargetEventId = ticketEvent.Id
-        }));
+        db.Notifications.AddRange(recipients.Select(recipient => new Notification(
+            Guid.NewGuid(), recipient, ticketId, ticketEvent.Type,
+            $"{ticket.Number}: {description}", ticket.Title, now, targetEventId: ticketEvent.Id)));
         await db.SaveChangesAsync();
     });
 
@@ -53,7 +51,7 @@ public sealed class EfNotificationGateway(BugTrackerDbContext db, UnitOfWork uni
     {
         if (!Enum.IsDefined(notification.Type)) throw new ArgumentOutOfRangeException(nameof(notification));
         if (await db.Notifications.AnyAsync(stored => stored.Id == notification.Id)) return;
-        if (notification.CreatedAt == default) notification.CreatedAt = clock.GetUtcNow().UtcDateTime;
+        notification.EnsureCreatedAt(clock.GetUtcNow().UtcDateTime);
         db.Notifications.Add(notification);
         await db.SaveChangesAsync();
     }

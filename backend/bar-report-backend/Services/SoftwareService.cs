@@ -16,14 +16,11 @@ public sealed class SoftwareService(SoftwareRepository software, TeamRepository 
         var timeZone = Input.Text(input.TimeZone, "Часовой пояс");
         if (!TimeZoneInfo.TryFindSystemTimeZoneById(timeZone, out _))
             throw ServiceException.Invalid("Неизвестный часовой пояс.");
-        var project = new Software
-        {
-            Id = Guid.NewGuid(), Name = Input.Text(input.Name, "Название ПО"),
-            Description = input.Description.Trim(), TimeZone = timeZone, Manager = manager
-        };
+        var project = new Software(Guid.NewGuid(), Input.Text(input.Name, "Название ПО"),
+            input.Description.Trim(), timeZone, manager);
         await unitOfWork.Execute(async () =>
         {
-            manager.ManagedSoftwareIds.Add(project.Id);
+            manager.AddManagedSoftware(project.Id);
             await software.Save(project);
             await software.SaveEmployee(manager);
         });

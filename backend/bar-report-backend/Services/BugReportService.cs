@@ -13,11 +13,8 @@ public sealed class BugReportService(TicketRepository tickets, AccessPolicy poli
         var (title, details) = ValidateRequiredFields(input);
         var files = await attachments.Resolve(input.Details.Attachments, input.SoftwareId, actorId);
         var validated = details with { Attachments = files };
-        var ticket = new BugTicket
-        {
-            Id = Guid.NewGuid(), Number = await tickets.NextNumber(), Title = title, Details = validated,
-            Reporter = reporter, SoftwareId = input.SoftwareId, CreatedAt = clock.GetUtcNow().UtcDateTime
-        };
+        var ticket = new BugTicket(Guid.NewGuid(), await tickets.NextNumber(), title, input.SoftwareId,
+            reporter, validated, clock.GetUtcNow().UtcDateTime);
         await changes.Save(ticket, actorId, attachmentClaims: files);
         return ticket;
     }

@@ -45,25 +45,25 @@ try
         return 0;
     }
     var role = Text(options.GetValueOrDefault("role"), "Роль (Tester, Developer, TeamLead, SoftwareManager): ");
-    Employee employee = role.ToUpperInvariant() switch
-    {
-        "TESTER" => new Tester { FirstName = "", LastName = "", Email = "" },
-        "DEVELOPER" => new Developer { FirstName = "", LastName = "", Email = "" },
-        "TEAMLEAD" => new TeamLead { FirstName = "", LastName = "", Email = "" },
-        "SOFTWAREMANAGER" => new SoftwareManager { FirstName = "", LastName = "", Email = "" },
-        _ => throw new ArgumentException("Неизвестная роль.")
-    };
-    employee.Id = Guid.NewGuid();
-    employee.FirstName = Text(options.GetValueOrDefault("first-name"), "Имя: ");
-    employee.LastName = Text(options.GetValueOrDefault("last-name"), "Фамилия: ");
-    employee.Email = Text(options.GetValueOrDefault("email"), "Электронная почта: ");
-    if (!new EmailAddressAttribute().IsValid(employee.Email)) throw new ArgumentException("Некорректный адрес почты.");
-    employee.CanRegisterSoftware = options.ContainsKey("can-register-software");
-    if (!employee.CanRegisterSoftware && !Console.IsInputRedirected)
+    var firstName = Text(options.GetValueOrDefault("first-name"), "Имя: ");
+    var lastName = Text(options.GetValueOrDefault("last-name"), "Фамилия: ");
+    var email = Text(options.GetValueOrDefault("email"), "Электронная почта: ");
+    if (!new EmailAddressAttribute().IsValid(email)) throw new ArgumentException("Некорректный адрес почты.");
+    var canRegister = options.ContainsKey("can-register-software");
+    if (!canRegister && !Console.IsInputRedirected)
     {
         Console.Write("Разрешить создание ПО? [y/N]: ");
-        employee.CanRegisterSoftware = Console.ReadLine()?.Trim().Equals("y", StringComparison.OrdinalIgnoreCase) == true;
+        canRegister = Console.ReadLine()?.Trim().Equals("y", StringComparison.OrdinalIgnoreCase) == true;
     }
+    var id = Guid.NewGuid();
+    Employee employee = role.ToUpperInvariant() switch
+    {
+        "TESTER" => new Tester(id, firstName, lastName, email, canRegister),
+        "DEVELOPER" => new Developer(id, firstName, lastName, email, canRegister),
+        "TEAMLEAD" => new TeamLead(id, firstName, lastName, email, canRegister),
+        "SOFTWAREMANAGER" => new SoftwareManager(id, firstName, lastName, email, canRegister),
+        _ => throw new ArgumentException("Неизвестная роль.")
+    };
     await provisioner.CreateEmployee(employee, login, Password());
     Console.WriteLine($"Сотрудник и учётная запись созданы. EmployeeId: {employee.Id}.");
     return 0;

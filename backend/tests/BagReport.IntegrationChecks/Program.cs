@@ -12,6 +12,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
+EncapsulationChecks.Run();
+if (args.Contains("--encapsulation-only")) return;
+
 var configuration = new ConfigurationBuilder().AddUserSecrets<BugTrackerDbContextFactory>(optional: true)
     .AddEnvironmentVariables().Build();
 var baseConnection = configuration.GetConnectionString("BugTracker")
@@ -230,16 +233,16 @@ internal static class Checks
             That((await services.GetRequiredService<SoftwareRepository>().GetEmployee(fixture.Manager.Id) as SoftwareManager)!
                 .ManagedSoftwareIds.Contains(createdProject.Id), "Manager membership did not save");
         });
-        var employee = new Developer { Id = Guid.NewGuid(), FirstName = "New", LastName = "Employee", Email = "new@example.test" };
+        var employee = new Developer(Guid.NewGuid(), "New", "Employee", "new@example.test");
         await InScope(provider, services => services.GetRequiredService<SoftwareRepository>().SaveEmployee(employee));
-        employee.FirstName = "Detached edit";
+        employee.UpdateProfile("Detached edit", employee.LastName, employee.Email);
         await InScope(provider, services => services.GetRequiredService<SoftwareRepository>().SaveEmployee(employee));
         await InScope(provider, async services =>
         {
             var repository = services.GetRequiredService<SoftwareRepository>();
             That((await repository.GetEmployee(employee.Id))?.FirstName == "Detached edit", "Employee insert/update failed");
             var tester = (await repository.GetEmployee(fixture.Tester.Id))!;
-            tester.Email = fixture.Manager.Email;
+            tester.UpdateProfile(tester.FirstName, tester.LastName, fixture.Manager.Email);
             var duplicate = await Throws<DbUpdateException>(() => repository.SaveEmployee(tester));
             That(duplicate.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }, "Email uniqueness missing");
         });
@@ -315,9 +318,11 @@ internal static class Checks
         var second = scope2.ServiceProvider.GetRequiredService<TicketRepository>();
         var ticket1 = (await first.FindById(ticketId))!; var ticket2 = (await second.FindById(ticketId))!;
         var version = ticket1.Version;
-        ticket1.Title = "First update"; ticket1.Version++;
+        scope1.ServiceProvider.GetRequiredService<BugTrackerDbContext>().Entry(ticket1).Property(x => x.Deadline).CurrentValue = new DateOnly(2027, 1, 1);
+        scope1.ServiceProvider.GetRequiredService<BugTrackerDbContext>().Entry(ticket1).Property(x => x.Version).CurrentValue++;
         await first.Save(ticket1, version);
-        ticket2.Title = "Stale update"; ticket2.Version++;
+        scope2.ServiceProvider.GetRequiredService<BugTrackerDbContext>().Entry(ticket2).Property(x => x.Deadline).CurrentValue = new DateOnly(2027, 1, 2);
+        scope2.ServiceProvider.GetRequiredService<BugTrackerDbContext>().Entry(ticket2).Property(x => x.Version).CurrentValue++;
         await Throws<DbUpdateConcurrencyException>(() => second.Save(ticket2, version));
     }
 
@@ -335,12 +340,9 @@ internal static class Checks
             ticket.AssignTeam((await services.GetRequiredService<TeamRepository>().FindById(fixture.Team.Id))!);
             await Throws<CheckFailure>(() => changes.Save(ticket, fixture.Manager.Id, EventType.TEAM_ASSIGNED, new { teamId = fixture.Team.Id }));
             var cleanTicket = await changes.Get(id);
-            var comment = new Comment
-            {
-                Id = Guid.NewGuid(), Author = (await db.Employees.FindAsync(fixture.Manager.Id))!,
-                Recipient = cleanTicket.Reporter, Body = "Rollback comment",
-                CreatedAt = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime
-            };
+            var comment = new Comment(Guid.NewGuid(), (await db.Employees.FindAsync(fixture.Manager.Id))!,
+                cleanTicket.Reporter, null, "Rollback comment",
+                services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime, []);
             await Throws<CheckFailure>(() => changes.Save(cleanTicket, fixture.Manager.Id, comment: comment));
             That(!(await services.GetRequiredService<CommentRepository>().ListByTicket(id)).Any(), "Notification failure committed the comment");
         });
@@ -353,17 +355,19 @@ internal static class Checks
 
     private static async Task Detached(ServiceProvider provider, Guid id)
     {
-        var ticket = await InScope(provider, async services => (await services.GetRequiredService<TicketRepository>().FindById(id))!);
-        var version = ticket.Version;
-        ticket.Version++;
-        ticket.Title = "Detached update";
-        ticket.Assignees.Clear();
+        var ticket = await InScope(provider, async services =>
+        {
+            var value = (await services.GetRequiredService<TicketRepository>().FindById(id))!;
+            services.GetRequiredService<BugTrackerDbContext>().Entry(value).Property(x => x.Version).CurrentValue++;
+            return value;
+        });
+        var version = ticket.Version - 1;
         ticket.Details = ticket.Details with { Description = "Updated details" };
         await InScope(provider, services => services.GetRequiredService<TicketRepository>().Save(ticket, version));
         await InScope(provider, async services =>
         {
             var saved = (await services.GetRequiredService<TicketRepository>().FindById(id))!;
-            That(saved.Title == "Detached update" && saved.Assignees.Count == 0 && saved.Reports.Count == 2,
+            That(saved.Assignees.Select(x => x.Id).SequenceEqual(ticket.Assignees.Select(x => x.Id)) && saved.Reports.Count == 2,
                 "Detached aggregate relationships were not merged");
             That(saved.Details.Description == "Updated details" && saved.Details.Attachments.Count == 1
                 && saved.Comments.Single().Attachments.Count == 1, "Detached owned values were duplicated or lost");
@@ -403,11 +407,11 @@ internal sealed class CheckClock : TimeProvider
 
 internal sealed class CheckData
 {
-    public SoftwareManager Manager { get; } = new() { Id = Guid.NewGuid(), FirstName = "M", LastName = "Manager", Email = "m@example.test", CanRegisterSoftware = true };
-    public Tester Tester { get; } = new() { Id = Guid.NewGuid(), FirstName = "T", LastName = "Tester", Email = "t@example.test" };
-    public Tester Outsider { get; } = new() { Id = Guid.NewGuid(), FirstName = "O", LastName = "Outside", Email = "o@example.test" };
-    public TeamLead Lead { get; } = new() { Id = Guid.NewGuid(), FirstName = "L", LastName = "Lead", Email = "l@example.test" };
-    public Developer Developer { get; } = new() { Id = Guid.NewGuid(), FirstName = "D", LastName = "Developer", Email = "d@example.test" };
+    public SoftwareManager Manager { get; }
+    public Tester Tester { get; }
+    public Tester Outsider { get; }
+    public TeamLead Lead { get; }
+    public Developer Developer { get; }
     public Team Team { get; }
     public Team SecondTeam { get; }
     public Team HiddenTeam { get; }
@@ -415,20 +419,24 @@ internal sealed class CheckData
     public Software HiddenProject { get; }
     public CheckData()
     {
-        Team = new() { Id = Guid.NewGuid(), Name = "Team", Lead = Lead, Developers = [Developer] };
-        SecondTeam = new() { Id = Guid.NewGuid(), Name = "Second", Lead = Lead, Developers = [Developer] };
-        var hiddenLead = new TeamLead { Id = Guid.NewGuid(), FirstName = "L2", LastName = "Lead", Email = "l2@example.test" };
-        var hiddenDev = new Developer { Id = Guid.NewGuid(), FirstName = "D2", LastName = "Developer", Email = "d2@example.test" };
-        var hiddenManager = new SoftwareManager { Id = Guid.NewGuid(), FirstName = "M2", LastName = "Manager", Email = "m2@example.test" };
-        HiddenTeam = new() { Id = Guid.NewGuid(), Name = "Foreign team", Lead = hiddenLead, Developers = [hiddenDev] };
-        Lead.TeamIds.AddRange([Team.Id, SecondTeam.Id]); Developer.TeamIds.AddRange([Team.Id, SecondTeam.Id]);
-        hiddenLead.TeamIds.Add(HiddenTeam.Id); hiddenDev.TeamIds.Add(HiddenTeam.Id);
-        Project = new() { Id = Guid.NewGuid(), Name = "Project", Description = "Main", TimeZone = "UTC", Manager = Manager,
-            TesterIds = [Tester.Id], TeamIds = [Team.Id, SecondTeam.Id] };
-        HiddenProject = new() { Id = Guid.NewGuid(), Name = "Foreign", Description = "Hidden", TimeZone = "UTC", Manager = hiddenManager,
-            TesterIds = [Outsider.Id], TeamIds = [HiddenTeam.Id] };
-        Manager.ManagedSoftwareIds.Add(Project.Id); hiddenManager.ManagedSoftwareIds.Add(HiddenProject.Id);
-        Tester.SoftwareIds.Add(Project.Id); Outsider.SoftwareIds.Add(HiddenProject.Id);
+        var teamId = Guid.NewGuid();
+        var secondTeamId = Guid.NewGuid();
+        var hiddenTeamId = Guid.NewGuid();
+        var projectId = Guid.NewGuid();
+        var hiddenProjectId = Guid.NewGuid();
+        Manager = new(Guid.NewGuid(), "M", "Manager", "m@example.test", true, [projectId]);
+        Tester = new(Guid.NewGuid(), "T", "Tester", "t@example.test", softwareIds: [projectId]);
+        Outsider = new(Guid.NewGuid(), "O", "Outside", "o@example.test", softwareIds: [hiddenProjectId]);
+        Lead = new(Guid.NewGuid(), "L", "Lead", "l@example.test", teamIds: [teamId, secondTeamId]);
+        Developer = new(Guid.NewGuid(), "D", "Developer", "d@example.test", teamIds: [teamId, secondTeamId]);
+        var hiddenLead = new TeamLead(Guid.NewGuid(), "L2", "Lead", "l2@example.test", teamIds: [hiddenTeamId]);
+        var hiddenDev = new Developer(Guid.NewGuid(), "D2", "Developer", "d2@example.test", teamIds: [hiddenTeamId]);
+        var hiddenManager = new SoftwareManager(Guid.NewGuid(), "M2", "Manager", "m2@example.test", managedSoftwareIds: [hiddenProjectId]);
+        Team = new(teamId, "Team", Lead, [Developer]);
+        SecondTeam = new(secondTeamId, "Second", Lead, [Developer]);
+        HiddenTeam = new(hiddenTeamId, "Foreign team", hiddenLead, [hiddenDev]);
+        Project = new(projectId, "Project", "Main", "UTC", Manager, [Tester.Id], [Team.Id, SecondTeam.Id]);
+        HiddenProject = new(hiddenProjectId, "Foreign", "Hidden", "UTC", hiddenManager, [Outsider.Id], [HiddenTeam.Id]);
     }
 }
 

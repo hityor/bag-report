@@ -28,9 +28,7 @@ public sealed class WorkspaceService(AccessPolicy policy, SoftwareRepository sof
         var lastName = Input.Text(input.LastName, "Фамилия");
         var email = Input.Text(input.Email, "Электронная почта");
         if (!new EmailAddressAttribute().IsValid(email)) throw ServiceException.Invalid("Некорректный адрес почты.");
-        actor.FirstName = firstName;
-        actor.LastName = lastName;
-        actor.Email = email;
+        actor.UpdateProfile(firstName, lastName, email);
         await software.SaveEmployee(actor);
     }
 

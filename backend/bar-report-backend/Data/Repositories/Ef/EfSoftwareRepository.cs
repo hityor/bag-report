@@ -32,13 +32,13 @@ public sealed class EfSoftwareRepository(BugTrackerDbContext db) : SoftwareRepos
             var stored = await db.Software.FindAsync(software.Id);
             if (stored is null)
             {
-                software.Manager = manager;
+                db.Entry(software).Reference(value => value.Manager).CurrentValue = manager;
                 db.Software.Add(software);
             }
             else
             {
                 db.Entry(stored).CurrentValues.SetValues(software);
-                stored.Manager = manager;
+                db.Entry(stored).Reference(value => value.Manager).CurrentValue = manager;
             }
         }
         await db.SaveChangesAsync();

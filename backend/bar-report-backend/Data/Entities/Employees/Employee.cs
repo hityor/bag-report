@@ -2,9 +2,32 @@ namespace bar_report_backend.Data.Entities;
 
 public abstract class Employee
 {
-    public Guid Id { get; set; }
-    public required string FirstName { get; set; }
-    public required string LastName { get; set; }
-    public required string Email { get; set; }
-    public bool CanRegisterSoftware { get; set; }
+    private Guid id;
+    private string firstName = null!;
+    private string lastName = null!;
+    private string email = null!;
+    private bool canRegisterSoftware;
+
+    protected Employee() { }
+    protected Employee(Guid id, string firstName, string lastName, string email, bool canRegisterSoftware = false)
+    {
+        this.id = id;
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.email = email;
+        this.canRegisterSoftware = canRegisterSoftware;
+    }
+
+    public Guid Id => id;
+    public string FirstName => firstName;
+    public string LastName => lastName;
+    public string Email => email;
+    public bool CanRegisterSoftware => canRegisterSoftware;
+
+    public void UpdateProfile(string firstName, string lastName, string email)
+    {
+        this.firstName = firstName;
+        this.lastName = lastName;
+        this.email = email;
+    }
 }

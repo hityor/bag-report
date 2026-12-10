@@ -2,8 +2,22 @@ namespace bar_report_backend.Data.Entities;
 
 public sealed class Team
 {
-    public Guid Id { get; set; }
-    public required string Name { get; set; }
-    public TeamLead Lead { get; set; } = null!;
-    public List<Developer> Developers { get; set; } = [];
+    private Guid id;
+    private string name = null!;
+    private TeamLead lead = null!;
+    private List<Developer> developers = [];
+
+    private Team() { }
+    public Team(Guid id, string name, TeamLead lead, IEnumerable<Developer> developers)
+    {
+        this.id = id;
+        this.name = name;
+        this.lead = lead;
+        this.developers = developers.ToList();
+    }
+
+    public Guid Id => id;
+    public string Name => name;
+    public TeamLead Lead => lead;
+    public IReadOnlyList<Developer> Developers => developers.AsReadOnly();
 }

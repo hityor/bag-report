@@ -38,13 +38,10 @@ public sealed class WorkService(TicketChanges changes, AccessPolicy policy, Team
         reason = Input.Text(reason, "Причина задержки");
         if (proposedDate < Input.Today(project, clock) || proposedDate <= ticket.Deadline)
             throw ServiceException.Invalid("Предложите непрошедшую дату позже действующего дедлайна.");
-        var request = new ExtensionRequest
-        {
-            Id = Guid.NewGuid(), Lead = lead, Reason = reason, ProposedDate = proposedDate,
-            RequestedAt = clock.GetUtcNow().UtcDateTime
-        };
+        var request = new ExtensionRequest(Guid.NewGuid(), lead, reason, proposedDate,
+            clock.GetUtcNow().UtcDateTime);
         ticket.RecordDelay(reason, proposedDate);
-        ticket.ExtensionRequests.Add(request);
+        ticket.AddExtensionRequest(request);
         await changes.Save(ticket, actorId);
     }
 
@@ -62,12 +59,8 @@ public sealed class WorkService(TicketChanges changes, AccessPolicy policy, Team
         if (input.CommitLinks is not { Count: > 0 } || input.CommitLinks.Any(link =>
             link is not { IsAbsoluteUri: true } || link.Scheme is not ("http" or "https") || link.Host.Length == 0))
             throw ServiceException.Invalid("Укажите ссылки HTTP(S) на коммиты или merge request.");
-        var report = new WorkReport
-        {
-            Id = Guid.NewGuid(), SubmittedBy = lead, Summary = Input.Text(input.Summary, "Что исправлено"),
-            ReleaseVersion = Input.Text(input.ReleaseVersion, "Версия ПО"), CommitLinks = input.CommitLinks.ToList(),
-            SubmittedAt = clock.GetUtcNow().UtcDateTime
-        };
+        var report = new WorkReport(Guid.NewGuid(), lead, Input.Text(input.Summary, "Что исправлено"),
+            Input.Text(input.ReleaseVersion, "Версия ПО"), clock.GetUtcNow().UtcDateTime, input.CommitLinks);
         ticket.ReadyForVerification(report);
         await changes.Save(ticket, actorId, EventType.HANDED_OFF, new { reportId = report.Id, report.ReleaseVersion });
         return report;
@@ -84,11 +77,8 @@ public sealed class WorkService(TicketChanges changes, AccessPolicy policy, Team
         var passed = input.Passed ?? throw ServiceException.Invalid("Укажите результат проверки.");
         var details = passed ? input.Details?.Trim() : Input.Text(input.Details, "Описание оставшейся ошибки");
         var files = await attachments.Resolve(input.Attachments, ticket.SoftwareId, actorId);
-        var verification = new Verification
-        {
-            Id = Guid.NewGuid(), Tester = tester, Passed = passed, Details = details,
-            CheckedAt = clock.GetUtcNow().UtcDateTime, Attachments = files
-        };
+        var verification = new Verification(Guid.NewGuid(), tester, passed, details,
+            clock.GetUtcNow().UtcDateTime, files);
         ticket.ApplyVerification(verification);
         await changes.Save(ticket, actorId, EventType.REVIEW_RECORDED,
             new { reportId = report.Id, verificationId = verification.Id, passed, details }, attachmentClaims: files);

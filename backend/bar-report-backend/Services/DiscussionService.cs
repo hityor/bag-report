@@ -24,13 +24,9 @@ public sealed class DiscussionService(TicketChanges changes, CommentRepository c
             recipientId = parent.Author.Id;
         }
         var recipient = recipientId is Guid id ? await policy.RequireParticipant(id, ticket) : null;
-        var comment = new Comment
-        {
-            Id = Guid.NewGuid(), Body = Input.Text(draft.Body, "Текст комментария"),
-            Author = author, Recipient = recipient, ReplyToId = draft.ReplyToId,
-            Attachments = await attachments.Resolve(draft.Attachments, ticket.SoftwareId, author.Id),
-            CreatedAt = clock.GetUtcNow().UtcDateTime
-        };
+        var comment = new Comment(Guid.NewGuid(), author, recipient, draft.ReplyToId,
+            Input.Text(draft.Body, "Текст комментария"), clock.GetUtcNow().UtcDateTime,
+            await attachments.Resolve(draft.Attachments, ticket.SoftwareId, author.Id));
         await changes.Save(ticket, author.Id, comment: comment);
         return comment;
     }
