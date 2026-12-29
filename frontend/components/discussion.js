@@ -2,17 +2,13 @@ import { reporter } from '../data/demo-data.js';
 import { createAttachmentSubmit } from '../data/attachment-api.js';
 import { getUser } from '../data/session.js';
 import { addComment, commentRecipients, getTicket, listComments } from '../data/ticket-store.js';
-import { cloneTemplate } from '../ui.js';
+import { cloneTemplate, dateTimeFormat } from '../ui.js';
 import { mountAttachmentPicker, readAttachment, renderAttachment } from './attachment.js';
-
-const timeFormat = new Intl.DateTimeFormat('ru-RU', {
-  hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Krasnoyarsk',
-});
 
 function renderComment(comment, userId, onReply) {
   const item = cloneTemplate('comment-template').firstElementChild;
   item.id = 'comment-' + comment.id;
-  const time = timeFormat.format(new Date(comment.createdAt));
+  const time = dateTimeFormat.format(new Date(comment.createdAt));
   const author = comment.recipientName ? comment.authorName + ' → ' + comment.recipientName : comment.authorName;
   item.querySelector('.comment-meta').textContent = [author, comment.authorRole, time].filter(Boolean).join(' · ');
   item.querySelector('.multiline').textContent = comment.text;
