@@ -4,7 +4,7 @@ import { renderTicketRow } from './ticket-list.js';
 
 const pageSize = 5;
 
-export function mountProjectTickets(root, project, teams, user, request) {
+export function mountProjectTickets(root, project, teams, user, request, state = {}) {
   const view = cloneTemplate('ticket-list-template');
   const form = view.querySelector('.filters');
   const previous = view.querySelector('#previous-page');
@@ -30,8 +30,15 @@ export function mountProjectTickets(root, project, teams, user, request) {
   fillSelect(form.elements.priority, priorities);
   fillSelect(form.elements.teamId, teamNames);
   form.elements.teamId.closest('label').hidden = !teams.length;
+  for (const [name, value] of Object.entries(state.filters ?? {})) {
+    const field = form.elements.namedItem(name);
+    field.value = value;
+    if (field.selectedIndex === -1) field.value = '';
+  }
 
   function load(wanted = 1, cachedRows, delay = 0) {
+    state.filters = Object.fromEntries(new FormData(form));
+    state.page = wanted;
     const current = ++revision;
     clearTimeout(debounce);
     previous.disabled = next.disabled = true;
@@ -98,5 +105,5 @@ export function mountProjectTickets(root, project, teams, user, request) {
   next.onclick = () => load(page + 1, nextRows);
   document.title = 'Тикеты · Баг-трекер';
   root.replaceChildren(view);
-  load();
+  load(state.page ?? 1);
 }

@@ -16,6 +16,7 @@ export function startWorkspace(root, user, request, updateAccount) {
   const select = document.querySelector('#current-project');
   const account = document.querySelector('.account');
   const nav = document.querySelector('.sidebar-nav');
+  const ticketLists = new Map();
   let projectId;
   let changeFormProject;
   let createdProject;
@@ -133,7 +134,8 @@ export function startWorkspace(root, user, request, updateAccount) {
         }
         const teams = await loadTeams(project);
         if (current !== revision) return;
-        mountProjectTickets(root, project, teams, user, request);
+        if (!ticketLists.has(project.id)) ticketLists.set(project.id, {});
+        mountProjectTickets(root, project, teams, user, request, ticketLists.get(project.id));
         return;
       }
       mountBackLink(root, projectId);
