@@ -28,7 +28,8 @@ export function ticketDetailView(ticket, projectName, author, showRegistration) 
   article.querySelector('[data-actual-result]').textContent = ticket.actualResult;
   const steps = ticket.reproductionSteps.map(step => {
     const item = document.createElement('li');
-    item.textContent = step;
+    // The ordered list already numbers each step, including older reports.
+    item.textContent = step.replace(/^\s*\d+[.)]\s+(?=\S)/, '');
     return item;
   });
   article.querySelector('ol').append(...steps);
